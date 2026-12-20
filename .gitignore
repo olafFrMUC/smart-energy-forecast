@@ -1,0 +1,47 @@
+﻿# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+
+# Environments / secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies / build output
+node_modules/
+dist/
+build/
+out/
+target/
+bin/
+obj/
+__pycache__/
+*.egg-info/
+*.pyc
+*.tsbuildinfo
+.venv/
+venv/
+.venv-*/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local data directories
+src/backend/var/
+.pgdata*/
+pgdata-*/
+
+# Unreviewed local source material (including wrongFormat DOCX/ZIP exports)
+/geminiPrework/
+
+# Logs / temp
+*.log
+*.tmp

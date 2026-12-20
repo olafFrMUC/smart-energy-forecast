@@ -1,0 +1,40 @@
+export type RetailComponents = { exchange_ct_kwh: number; supplier_procurement_net_ct_kwh: number; grid_net_ct_kwh: number; concession_net_ct_kwh: number; electricity_tax_net_ct_kwh: number; stromnev_net_ct_kwh: number; offshore_net_ct_kwh: number; kwkg_net_ct_kwh: number; other_taxes_net_ct_kwh: number; other_levies_net_ct_kwh: number; net_energy_ct_kwh: number; fixed_net_ct_kwh: number; net_subtotal_ct_kwh: number; vat_rate: number; vat_ct_kwh: number; gross_retail_ct_kwh: number };
+export type Point = { ts: string; value: number; origin: 'source_copy' | 'derived' | 'estimated'; p10?: number; p90?: number; components?: RetailComponents };
+export type Forecast = {
+  issued_at: string; interval_seconds: 900; horizon_hours: 168; model_version: string; data_mode: string; source_limitations?: string[]; refresh_status?: string;
+  exchange_ct_kwh: Point[]; retail_ct_kwh: Point[]; co2_g_kwh: Point[]; wind_mw: Point[]; solar_mw: Point[]; biomass_mw: Point[]; hydro_mw: Point[]; load_mw: Point[]; residual_load_mw: Point[];
+  recommended_windows: { start: string; end: string; label: string }[];
+    night_intervals?: { start: string; end: string; label: string }[];
+  retail_price_formation?: { formula: string; units: string; vat_rate: number; reference: string; tariff_limitation: string; annual_grid_eur_net: number; metering_supplier_base_fees_included: boolean; fixed_fee_note: string };
+};
+export const seriesNames = ['exchange_ct_kwh', 'retail_ct_kwh', 'co2_g_kwh', 'wind_mw', 'solar_mw', 'biomass_mw', 'hydro_mw', 'load_mw', 'residual_load_mw'] as const;
+export type ProspectiveCaptureSummary = {
+  capture_id: string;
+  schema_version: string | null;
+  target: string | null;
+  issue_time: string | null;
+  delivery_start: string | null;
+  delivery_end: string | null;
+  collected_at: string | null;
+  finality_status: string;
+  readiness_status: string | null;
+  baseline_solar_mw: number | null;
+  observed_solar_mw: number | null;
+  error_mw: number | null;
+  abs_error_mw: number | null;
+};
+export type TargetMetricSummary = { count: number; mae: number | null; bias: number | null };
+export type ArchiveSeriesPoint = { ts: string; predicted: number | null; observed: number | null; finality_status: string };
+export type ProspectiveArchiveSummary = {
+  available: boolean;
+  total_captures: number;
+  pending_count: number;
+  final_count: number;
+  period_start?: string | null;
+  period_end?: string | null;
+  exchange_price_mode?: 'last_estimated' | 'sidecar_fallback';
+  final_metrics: { count: number; mae_mw: number | null; bias_mw: number | null };
+  target_metrics?: Record<string, TargetMetricSummary>;
+  target_series?: Record<string, ArchiveSeriesPoint[]>;
+  captures: ProspectiveCaptureSummary[];
+};

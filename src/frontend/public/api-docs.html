@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Bilingual API documentation (English / Deutsch) for Smart Energy Forecast">
+<title>API Documentation | Smart Energy Forecast</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172033;background:#f8fafc;line-height:1.5}
+*{box-sizing:border-box}
+body{margin:0}
+main{width:min(1050px,100%);margin:auto;padding:1rem}
+header,section{margin:1rem 0;padding:1rem;background:white;border:1px solid #dbe3ec;border-radius:.5rem}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem}
+nav a{font-weight:700}
+nav button{padding:.35rem .75rem;border:1px solid #cbd5e1;border-radius:.35rem;background:white;color:#172033;font:inherit;font-weight:600;cursor:pointer}
+nav button[aria-pressed="true"]{background:#1d4ed8;border-color:#1d4ed8;color:white}
+a{color:#1d4ed8}
+pre{overflow-x:auto;padding:.8rem;color:#e2e8f0;background:#0f172a}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:.5rem;text-align:left;vertical-align:top;border-bottom:1px solid #dbe3ec}
+th{background:#eff6ff}
+.warning{padding:.7rem;background:#fff7ed}
+.demo-banner{margin:.5rem 0 1rem;padding:.7rem .9rem;background:#fff7ed;border:1px solid #fdba74;border-radius:.5rem}
+[hidden]{display:none !important}
+@media(max-width:560px){main{padding:.5rem}h1{font-size:1.6rem}}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Language">
+  <span role="group" aria-label="Language">
+    <button type="button" data-set-lang="en" aria-pressed="true">English</button>
+    <button type="button" data-set-lang="de" aria-pressed="false">Deutsch</button>
+  </span>
+</nav>
+
+<article data-lang="en">
+<aside class="demo-banner" role="note" aria-label="Demo notice"><strong>Demo only:</strong> This application demonstrates the capabilities of the AI Workshop. Workshop repository: <a href="https://github.com/olafFrMUC/olafs-ai-sw-workshop" target="_blank" rel="noreferrer">github.com/olafFrMUC/olafs-ai-sw-workshop</a> · Project repository: <a href="https://github.com/olafFrMUC/smart-energy-forecast" target="_blank" rel="noreferrer">github.com/olafFrMUC/smart-energy-forecast</a></aside>
+<nav aria-label="Primary navigation">
+  <a href="/">Back to forecast</a>
+  <a href="/docs">Interactive OpenAPI Docs</a>
+  <a href="/openapi.json">OpenAPI Schema (JSON)</a>
+</nav>
+<header>
+  <h1>Smart Energy Forecast: API Documentation</h1>
+  <p>Version 1.0.0 · Current contract · Timestamps in UTC</p>
+  <p>Internal UI and runtime endpoints do not require an API key. The controlled external endpoint requires <code>X-API-Key</code>.</p>
+</header>
+<section>
+  <h2>Forecast Scope</h2>
+  <p>168 hours cover 672 intervals of 15 minutes each: <code>interval_seconds = 900</code> and <code>horizon_hours = 168</code>. ISO-8601 timestamps with timezone offsets are processed in UTC.</p>
+  <p>Series points contain <code>ts</code>, <code>value</code>, and <code>origin</code>; price points may include <code>p10</code>, <code>p90</code>, and <code>components</code>. Units: prices ct/kWh, CO₂ g/kWh, power MW.</p>
+</section>
+<section>
+  <h2>Unauthenticated Internal Endpoints</h2>
+  <h3>GET /health</h3>
+  <p>HTTP 200 returns <code>status: "ready"</code> when a complete forecast is available, otherwise <code>"failed"</code>. Included fields are <code>profile</code>, <code>data_mode</code>, <code>source_limitations</code>, <code>calibration_version</code>/<code>status</code>, <code>load_price_version</code>/<code>status</code>, <code>co2_model_version</code>/<code>status</code>, <code>co2_guard_status</code>, <code>storage_scenario</code>, and the nested <code>recalibration</code> object. Unavailable model metadata is <code>null</code>.</p>
+  <p>The <code>recalibration</code> object exposes <code>request_recalibration_enabled</code> (boolean controlling whether HTTP requests may trigger recalibration), <code>scheduler</code> (<code>enabled</code>, <code>alive</code>, <code>due</code>, <code>timezone</code>, <code>local_time</code>, <code>latest_due_day</code>, <code>latest_due_at</code>, <code>next_due_at</code>, <code>consecutive_failures</code>, <code>backoff_seconds_remaining</code>, <code>last_failure</code>), <code>active_versions</code>, <code>selected_active_versions</code>, <code>selected_target_versions</code>, <code>outcome</code>, <code>stale</code>, <code>degraded</code>, and <code>lease</code>.</p>
+  <pre>curl --fail-with-body "http://localhost:3000/health"</pre>
+  <h3>GET /api/v1/forecast</h3>
+  <p>Returns nine complete series, metadata, and recommendation windows. Optional <code>issued_at</code> must match the current forecast issue, otherwise <code>404</code>. Optional <code>ts</code> adds <code>selected_interval</code> with all nine points of an exact interval, otherwise <code>422</code>.</p>
+  <pre>curl --fail-with-body "http://localhost:3000/api/v1/forecast"
+curl --fail-with-body "http://localhost:3000/api/v1/forecast?issued_at=2026-01-01T00%3A00%3A00Z"
+curl --fail-with-body "http://localhost:3000/api/v1/forecast?ts=2026-01-01T00%3A15%3A00Z"</pre>
+  <p>Replace example timestamps with actual values.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>issued_at</td><td>Forecast issue timestamp in UTC</td></tr>
+      <tr><td>interval_seconds, horizon_hours</td><td>900 seconds, 168 hours</td></tr>
+      <tr><td>model_version, data_mode</td><td>Model version and data mode, without accuracy guarantee</td></tr>
+      <tr><td>source_limitations, refresh_status</td><td>Optional limitations and refresh status; <code>stale_last_good</code> denotes the last complete forecast retained after a refresh failure</td></tr>
+      <tr><td>exchange_ct_kwh</td><td>672 exchange price points in ct/kWh; optional p10/p90 bands</td></tr>
+      <tr><td>retail_ct_kwh</td><td>672 retail price points in ct/kWh; optional components for net energy, fixed net fees, and VAT</td></tr>
+      <tr><td>co2_g_kwh</td><td>672 internally estimated CO₂ points in g/kWh</td></tr>
+      <tr><td>wind_mw, solar_mw, biomass_mw, hydro_mw</td><td>672 model points each in MW for wind, solar, biomass, and run-of-river</td></tr>
+      <tr><td>load_mw, residual_load_mw</td><td>672 points each in MW for load and signed residual load</td></tr>
+      <tr><td>recommended_windows</td><td><code>start</code>, <code>end</code>, <code>label</code>; recommendations only, not charging control</td></tr>
+      <tr><td>night_intervals</td><td>Optional Open-Meteo nights for de_south/Munich; missing times do not alter the forecast</td></tr>
+      <tr><td>retail_price_formation</td><td>Optional metadata for formula, units, VAT, reference, and tariff limitations</td></tr>
+      <tr><td>selected_interval</td><td>For a valid <code>ts</code>, the unchanged nine points of the selected interval</td></tr>
+    </tbody>
+  </table></div>
+  <h3>GET /api/v1/prospective-archive/summary</h3>
+  <p>Returns a read-only summary of prospective live-capture archive files (without leaking host filesystem paths). Captures start as <code>PENDING</code> and are finalized (<code>FINAL</code>) no earlier than 24 hours after <code>delivery_end</code>; only <code>FINAL</code> captures enter MAE and bias metrics.</p>
+  <pre>curl --fail-with-body "http://localhost:3000/api/v1/prospective-archive/summary"</pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>available</td><td><code>true</code> when a prospective archive directory with captures is mounted and readable</td></tr>
+      <tr><td>total_captures, pending_count, final_count</td><td>Total capture count and counts by finality status (<code>PENDING</code> vs. <code>FINAL</code>)</td></tr>
+      <tr><td>period_start, period_end</td><td>Earliest and latest <code>delivery_start</code> across <code>FINAL</code> captures (or <code>null</code>)</td></tr>
+      <tr><td>exchange_price_mode</td><td><code>"last_estimated"</code> (captured before Energy-Charts day-ahead takeover) or <code>"sidecar_fallback"</code></td></tr>
+      <tr><td>final_metrics</td><td><code>count</code>, <code>mae_mw</code>, <code>bias_mw</code> over <code>FINAL</code> captures</td></tr>
+      <tr><td>target_metrics</td><td>Per-target <code>count</code>, <code>mae</code>, and <code>bias</code> across the 8 archived targets</td></tr>
+      <tr><td>target_series</td><td>Chronological <code>ts</code>, <code>predicted</code>, <code>observed</code>, <code>finality_status</code> arrays per target for comparison charts</td></tr>
+      <tr><td>captures</td><td>Per-capture summary list (<code>capture_id</code>, timestamps, <code>finality_status</code>, <code>readiness_status</code>, solar baseline/observed/error)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2>Controlled External Endpoint</h2>
+  <h3>GET /api/v1/external/forecast</h3>
+  <p>A valid, non-revoked key is required in the <code>X-API-Key</code> header. The response contains only <code>issued_at</code>, <code>interval_seconds</code>, <code>horizon_hours</code>, <code>model_version</code>, <code>data_mode</code>, and three series of 672 points each:</p>
+  <ul>
+    <li><code>exchange_ct_kwh</code>: Exchange price in ct/kWh</li>
+    <li><code>retail_ct_kwh</code>: Retail price in ct/kWh</li>
+    <li><code>co2_g_kwh</code>: CO₂ intensity in g/kWh</li>
+  </ul>
+  <p>Wind, solar, biomass, run-of-river, load, residual load, recommendation windows, and vehicle data are not part of this contract.</p>
+  <pre>curl --fail-with-body \
+  --header "X-API-Key: &lt;YOUR_API_KEY&gt;" \
+  "http://localhost:3000/api/v1/external/forecast"</pre>
+  <p>Never publish keys in URLs, HTML, source code, or logs.</p>
+  <h3>Operator Configuration</h3>
+  <ul>
+    <li><code>SEF_EXTERNAL_ACCESS_ENABLED</code> enables or disables external access; when disabled, even a valid key receives <code>403</code>.</li>
+    <li><code>SEF_API_KEYS</code> maps client IDs to secret keys, conceptually <code>&lt;CLIENT_ID&gt;:&lt;SECRET_KEY&gt;</code>. Manage keys securely outside source code.</li>
+    <li><code>SEF_REVOKED_KEY_IDS</code> contains comma-separated client IDs for revocation; access receives <code>401</code>.</li>
+    <li><code>SEF_API_RATE_LIMIT</code> limits calls per key; defaults to 60 calls per sliding 60-second window, after which <code>429</code> is returned.</li>
+  </ul>
+</section>
+<section>
+  <h2>Exact Error Responses</h2>
+  <p>Application errors use <code>error</code> with <code>code</code>, <code>message</code>, and <code>details</code>. Here <code>details</code> is an empty object:</p>
+  <pre>{ "error": { "code": "ERROR_CODE", "message": "Description", "details": {} } }</pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>HTTP and Code</th><th>Exact Message and Condition</th></tr></thead>
+    <tbody>
+      <tr><td>401 invalid_api_key</td><td>External forecast request denied: key is missing, invalid, or revoked.</td></tr>
+      <tr><td>403 external_access_disabled</td><td>External forecast request denied: external access is disabled.</td></tr>
+      <tr><td>404 forecast_not_found</td><td>Requested forecast issue was not found: <code>issued_at</code> does not match the current forecast.</td></tr>
+      <tr><td>422 invalid_interval</td><td>Timestamp is not an exact forecast interval: <code>ts</code> is not an exact existing interval.</td></tr>
+      <tr><td>429 abuse_limit</td><td>External forecast request denied: rate limit for the key exceeded.</td></tr>
+      <tr><td>503 forecast_unavailable</td><td>No complete forecast is available: internal or external complete forecast is missing.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Successful responses use HTTP 200.</p>
+</section>
+<section>
+  <h2>Origin and Limitations</h2>
+  <p><code>origin</code> <code>source_copy</code> denotes copied source values, <code>derived</code> derived values, and <code>estimated</code> model-estimated values.</p>
+  <p>Open-Meteo provides weather data. Energy-Charts provides market, price, generation, and cross-border flow data.</p>
+  <p class="warning"><strong>CO₂ is estimated internally.</strong> Electricity Maps is not connected; values are not measured or validated live grid intensity.</p>
+  <p><code>stale_last_good</code> means that after a later refresh failure, the last complete but no longer current forecast is served. There is no accuracy guarantee; retail price components are a configurable owner analysis, not a universal tariff.</p>
+</section>
+<section>
+  <h2>OpenAPI</h2>
+  <p><a href="/docs">Interactive documentation at /docs</a> and <a href="/openapi.json">OpenAPI schema at /openapi.json</a>. Both use the same frontend host. The schema describes the FastAPI routes; this page explains contracts, errors, and limitations.</p>
+</section>
+<nav aria-label="Footer navigation"><a href="/">Back to forecast</a></nav>
+</article>
+
+<article data-lang="de" hidden>
+<aside class="demo-banner" role="note" aria-label="Demo-Hinweis"><strong>Nur eine Demo:</strong> Diese Anwendung dient ausschließlich dazu, die Fähigkeiten des AI-Workshops zu demonstrieren. Veröffentlichter Workshop: <a href="https://github.com/olafFrMUC/olafs-ai-sw-workshop" target="_blank" rel="noreferrer">github.com/olafFrMUC/olafs-ai-sw-workshop</a> · Projekt-Repository: <a href="https://github.com/olafFrMUC/smart-energy-forecast" target="_blank" rel="noreferrer">github.com/olafFrMUC/smart-energy-forecast</a></aside>
+<nav aria-label="Hauptnavigation">
+  <a href="/">Zurück zur Prognose</a>
+  <a href="/docs">Interaktive OpenAPI-Doku</a>
+  <a href="/openapi.json">OpenAPI-Schema (JSON)</a>
+</nav>
+<header>
+  <h1>Smart Energy Forecast: API-Dokumentation</h1>
+  <p>Version 1.0.0 · Aktueller Vertrag · Zeitstempel in UTC</p>
+  <p>Interne UI- und Laufzeitendpunkte benötigen keinen API-Schlüssel. Der kontrollierte externe Endpunkt benötigt X-API-Key.</p>
+</header>
+<section>
+  <h2>Prognoseumfang</h2>
+  <p>168 Stunden umfassen 672 Intervalle à 15 Minuten: interval_seconds = 900 und horizon_hours = 168. ISO-8601-Zeitstempel mit Zeitzone werden in UTC verarbeitet.</p>
+  <p>Serienpunkte enthalten ts, value und origin; Preispunkte können p10, p90 und Komponenten enthalten. Einheiten: Preise ct/kWh, CO₂ g/kWh, Leistung MW.</p>
+</section>
+<section>
+  <h2>Interne Endpunkte ohne Authentifizierung</h2>
+  <h3>GET /health</h3>
+  <p>HTTP 200 liefert status ready bei einer vollständigen Prognose, sonst failed. Enthalten sind profile, data_mode, source_limitations, calibration_version/status, load_price_version/status, co2_model_version/status, co2_guard_status, storage_scenario sowie das verschachtelte Objekt <code>recalibration</code>. Nicht verfügbare Modell-Metadaten sind null.</p>
+  <p>Das Objekt <code>recalibration</code> enthält <code>request_recalibration_enabled</code> (steuert, ob HTTP-Anfragen eine Rekalibrierung auslösen dürfen), <code>scheduler</code> (<code>enabled</code>, <code>alive</code>, <code>due</code>, <code>timezone</code>, <code>local_time</code>, <code>latest_due_day</code>, <code>latest_due_at</code>, <code>next_due_at</code>, <code>consecutive_failures</code>, <code>backoff_seconds_remaining</code>, <code>last_failure</code>), <code>active_versions</code>, <code>selected_active_versions</code>, <code>selected_target_versions</code>, <code>outcome</code>, <code>stale</code>, <code>degraded</code> und <code>lease</code>.</p>
+  <pre>curl --fail-with-body "http://localhost:3000/health"</pre>
+  <h3>GET /api/v1/forecast</h3>
+  <p>Liefert neun vollständige Serien, Metadaten und Empfehlungsfenster. Optional muss issued_at der aktuellen Prognose entsprechen, sonst 404. ts ergänzt selected_interval mit allen neun Punkten eines exakten Intervalls, sonst 422.</p>
+  <pre>curl --fail-with-body "http://localhost:3000/api/v1/forecast"
+curl --fail-with-body "http://localhost:3000/api/v1/forecast?issued_at=2026-01-01T00%3A00%3A00Z"
+curl --fail-with-body "http://localhost:3000/api/v1/forecast?ts=2026-01-01T00%3A15%3A00Z"</pre>
+  <p>Beispielzeitstempel durch tatsächliche Werte ersetzen.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead>
+    <tbody>
+      <tr><td>issued_at</td><td>Ausstellungszeitpunkt in UTC</td></tr>
+      <tr><td>interval_seconds, horizon_hours</td><td>900 Sekunden, 168 Stunden</td></tr>
+      <tr><td>model_version, data_mode</td><td>Modellversion und Datenmodus, ohne Qualitätsgarantie</td></tr>
+      <tr><td>source_limitations, refresh_status</td><td>Optionale Limitierungen und Refresh-Status; stale_last_good bezeichnet die letzte vollständige Prognose nach einem Refresh-Fehler</td></tr>
+      <tr><td>exchange_ct_kwh</td><td>672 Börsenpreispunkte in ct/kWh; optionale p10/p90-Bänder</td></tr>
+      <tr><td>retail_ct_kwh</td><td>672 Endkundenpreispunkte in ct/kWh; optionale Komponenten für Nettoenergie, feste Nettoanteile und USt</td></tr>
+      <tr><td>co2_g_kwh</td><td>672 intern geschätzte CO₂-Punkte in g/kWh</td></tr>
+      <tr><td>wind_mw, solar_mw, biomass_mw, hydro_mw</td><td>Je 672 Modellpunkte in MW für Wind, Solar, Biomasse und Laufwasser</td></tr>
+      <tr><td>load_mw, residual_load_mw</td><td>Je 672 Punkte in MW für Last und vorzeichenbehaftete Residuallast</td></tr>
+      <tr><td>recommended_windows</td><td>start, end, label; nur Empfehlungen, keine Ladesteuerung</td></tr>
+      <tr><td>night_intervals</td><td>Optionale Open-Meteo-Nächte für de_south/München; fehlende Zeiten verändern die Prognose nicht</td></tr>
+      <tr><td>retail_price_formation</td><td>Optionale Metadaten zu Formel, Einheiten, USt, Referenz und Tariflimitierungen</td></tr>
+      <tr><td>selected_interval</td><td>Bei gültigem ts die unveränderten neun Punkte des gewählten Intervalls</td></tr>
+    </tbody>
+  </table></div>
+  <h3>GET /api/v1/prospective-archive/summary</h3>
+  <p>Liefert eine schreibgeschützte Zusammenfassung des prospektiven Live-Archivs (ohne Host-Dateipfade preiszugeben). Erfassungen beginnen mit Status <code>PENDING</code> und werden frühestens 24 Stunden nach <code>delivery_end</code> finalisiert (<code>FINAL</code>); nur <code>FINAL</code>-Erfassungen fließen in MAE und Bias ein.</p>
+  <pre>curl --fail-with-body "http://localhost:3000/api/v1/prospective-archive/summary"</pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead>
+    <tbody>
+      <tr><td>available</td><td><code>true</code>, wenn ein prospektives Archivverzeichnis mit Erfassungen eingebunden und lesbar ist</td></tr>
+      <tr><td>total_captures, pending_count, final_count</td><td>Gesamtanzahl sowie Aufteilung nach Finalitätsstatus (<code>PENDING</code> vs. <code>FINAL</code>)</td></tr>
+      <tr><td>period_start, period_end</td><td>Frühester und spätester <code>delivery_start</code> über alle <code>FINAL</code>-Erfassungen (oder <code>null</code>)</td></tr>
+      <tr><td>exchange_price_mode</td><td><code>"last_estimated"</code> (vor Energy-Charts-Day-Ahead-Übernahme erfasst) oder <code>"sidecar_fallback"</code></td></tr>
+      <tr><td>final_metrics</td><td><code>count</code>, <code>mae_mw</code>, <code>bias_mw</code> über <code>FINAL</code>-Erfassungen</td></tr>
+      <tr><td>target_metrics</td><td><code>count</code>, <code>mae</code> und <code>bias</code> je Zielgröße über alle 8 archivierten Zielgrößen</td></tr>
+      <tr><td>target_series</td><td>Chronologische Arrays (<code>ts</code>, <code>predicted</code>, <code>observed</code>, <code>finality_status</code>) je Zielgröße für Vergleichsdiagramme</td></tr>
+      <tr><td>captures</td><td>Liste je Erfassung (<code>capture_id</code>, Zeitstempel, <code>finality_status</code>, <code>readiness_status</code>, Solar-Prognose/Ist/Fehler)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2>Kontrollierter externer Endpunkt</h2>
+  <h3>GET /api/v1/external/forecast</h3>
+  <p>Ein gültiger, nicht widerrufener Schlüssel ist im Header X-API-Key erforderlich. Die Antwort enthält nur issued_at, interval_seconds, horizon_hours, model_version, data_mode und drei Serien mit je 672 Punkten:</p>
+  <ul>
+    <li>exchange_ct_kwh: Börsenpreis in ct/kWh</li>
+    <li>retail_ct_kwh: Endkundenpreis in ct/kWh</li>
+    <li>co2_g_kwh: CO₂-Intensität in g/kWh</li>
+  </ul>
+  <p>Wind, Solar, Biomasse, Laufwasser, Last, Residuallast, Empfehlungsfenster und Fahrzeugdaten sind nicht Teil dieses Vertrags.</p>
+  <pre>curl --fail-with-body \
+  --header "X-API-Key: &lt;IHR_API_SCHLUESSEL&gt;" \
+  "http://localhost:3000/api/v1/external/forecast"</pre>
+  <p>Schlüssel niemals in URLs, HTML, Quellcode oder Logs veröffentlichen.</p>
+  <h3>Betreiberkonfiguration</h3>
+  <ul>
+    <li>SEF_EXTERNAL_ACCESS_ENABLED aktiviert oder deaktiviert externen Zugriff; bei Deaktivierung folgt auch mit gültigem Schlüssel 403.</li>
+    <li>SEF_API_KEYS ordnet Client-Kennungen geheime Schlüssel zu, konzeptionell &lt;CLIENT_ID&gt;:&lt;GEHEIMER_SCHLUESSEL&gt;. Schlüssel sicher außerhalb des Quellcodes verwalten.</li>
+    <li>SEF_REVOKED_KEY_IDS enthält kommaseparierte Client-Kennungen für Widerruf; Zugriff erhält 401.</li>
+    <li>SEF_API_RATE_LIMIT begrenzt Aufrufe pro Schlüssel; standardmäßig 60 Aufrufe pro gleitendem 60-Sekunden-Fenster, danach 429.</li>
+  </ul>
+</section>
+<section>
+  <h2>Exakte Fehlerantworten</h2>
+  <p>Anwendungsfehler verwenden error mit code, message und details. details ist hier ein leeres Objekt:</p>
+  <pre>{ "error": { "code": "FEHLERCODE", "message": "Beschreibung", "details": {} } }</pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>HTTP und Code</th><th>Exakte Nachricht und Bedingung</th></tr></thead>
+    <tbody>
+      <tr><td>401 invalid_api_key</td><td>External forecast request denied: Schlüssel fehlt, ist ungültig oder widerrufen.</td></tr>
+      <tr><td>403 external_access_disabled</td><td>External forecast request denied: externer Zugriff ist deaktiviert.</td></tr>
+      <tr><td>404 forecast_not_found</td><td>Requested forecast issue was not found: issued_at ist nicht die aktuelle Prognose.</td></tr>
+      <tr><td>422 invalid_interval</td><td>Timestamp is not an exact forecast interval: ts ist kein exaktes vorhandenes Intervall.</td></tr>
+      <tr><td>429 abuse_limit</td><td>External forecast request denied: Limit für den Schlüssel überschritten.</td></tr>
+      <tr><td>503 forecast_unavailable</td><td>No complete forecast is available: intern oder extern fehlt eine vollständige Prognose.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Erfolgreiche Antworten verwenden HTTP 200.</p>
+</section>
+<section>
+  <h2>Herkunft und Limitierungen</h2>
+  <p>origin source_copy bezeichnet übernommene Quellwerte, derived abgeleitete Werte und estimated modellgeschätzte Werte.</p>
+  <p>Open-Meteo liefert Wetterdaten. Energy-Charts liefert Markt-, Preis-, Erzeugungs- und Grenzflussdaten.</p>
+  <p class="warning"><strong>CO₂ wird intern geschätzt.</strong> Electricity Maps ist nicht angebunden; die Werte sind keine gemessene oder validierte Live-Netzintensität.</p>
+  <p>stale_last_good bedeutet, dass nach einem späteren Refresh-Fehler die letzte vollständige, aber nicht mehr aktuelle Prognose verwendet wird. Es gibt keine Genauigkeitsgarantie; Preisbestandteile sind eine konfigurierbare Owner-Analyse, kein universeller Tarif.</p>
+</section>
+<section>
+  <h2>OpenAPI</h2>
+  <p><a href="/docs">Interaktive Dokumentation unter /docs</a> und <a href="/openapi.json">OpenAPI-Schema unter /openapi.json</a>. Beide verwenden denselben Frontend-Host. Das Schema beschreibt die FastAPI-Routen; diese Seite erläutert Verträge, Fehler und Limitierungen.</p>
+</section>
+<nav aria-label="Fußnavigation"><a href="/">Zurück zur Prognose</a></nav>
+</article>
+</main>
+<script>
+(() => {
+  const buttons = document.querySelectorAll('button[data-set-lang]');
+  const sections = document.querySelectorAll('article[data-lang]');
+  const titles = {
+    en: 'API Documentation | Smart Energy Forecast',
+    de: 'API-Dokumentation | Smart Energy Forecast'
+  };
+  const setLang = (lang) => {
+    document.documentElement.lang = lang;
+    document.title = titles[lang] || titles.en;
+    sections.forEach((el) => { el.hidden = el.getAttribute('data-lang') !== lang; });
+    buttons.forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-set-lang') === lang ? 'true' : 'false');
+    });
+  };
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => setLang(btn.getAttribute('data-set-lang') || 'en'));
+  });
+})();
+</script>
+</body>
+</html>

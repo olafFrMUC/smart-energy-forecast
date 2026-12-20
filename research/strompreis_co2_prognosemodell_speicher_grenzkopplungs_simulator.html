@@ -1,0 +1,2739 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strompreis- & CO₂-Prognosemodell: Speicher- & Grenzkopplungs-Simulator (672 Viertelstunden, UTC)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            slate: {
+              850: '#131c2e',
+              925: '#0b1120',
+              950: '#060a14'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #060a14;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      background: #1e293b;
+      height: 6px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #38bdf8;
+      height: 16px;
+      width: 16px;
+      border-radius: 999px;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background-color: #7dd3fc;
+    }
+    .canvas-container {
+      position: relative;
+      width: 100%;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      cursor: crosshair;
+    }
+    .badge-phys {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .badge-emp {
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .badge-model {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .badge-spec {
+      background: rgba(168, 85, 247, 0.14);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+    }
+    .badge-contra {
+      background: rgba(239, 68, 68, 0.16);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- TOP SCIENTIFIC HEADER & NAVIGATION -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 via-emerald-500/20 to-indigo-500/20 border border-sky-500/40 flex items-center justify-center shrink-0 shadow-lg shadow-sky-950/50">
+          <svg class="w-6 h-6 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">
+              Strompreis- &amp; CO₂-Prognosemodell: Speicher- &amp; Grenzkopplungs-Simulator
+            </h1>
+            <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-md bg-slate-800 text-sky-300 border border-slate-700">
+              672 Viertelstunden · Δt = 0,25 h · UTC
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Kritisches Audit, mathematische Systemanalyse &amp; synthetische Evaluationsumgebung (DE-LU Gebotszone &amp; Nachbarcluster)
+          </p>
+        </div>
+      </div>
+
+      <!-- Navigation Bar -->
+      <nav class="flex flex-wrap items-center gap-1.5 text-xs">
+        <a href="#sec-simulator" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 font-medium hover:bg-sky-500/30 transition">
+          C. Interaktiver Simulator (672 Punkte)
+        </a>
+        <a href="#sec-part-a" class="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white transition">
+          A. Kritische Bewertung &amp; Widersprüche
+        </a>
+        <a href="#sec-questions" class="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white transition">
+          Fragen 1–6 (Tiefenanalyse)
+        </a>
+        <a href="#sec-part-b" class="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white transition">
+          B. Modellierungs- &amp; Validierungsvertrag
+        </a>
+        <a href="#sec-part-d" class="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white transition">
+          D. Quellen &amp; Offene Evidenzfragen
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- EPISTEMIC LEGEND BAR -->
+  <div class="bg-slate-925 border-b border-slate-800/70">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-slate-400 font-medium">Epistemische Kennzeichnungspflicht:</span>
+        <span class="px-2 py-0.5 rounded font-mono text-[11px] badge-phys">[Physikalisch / Formal]</span>
+        <span class="px-2 py-0.5 rounded font-mono text-[11px] badge-emp">[Empirische Evidenz]</span>
+        <span class="px-2 py-0.5 rounded font-mono text-[11px] badge-model">[Modellannahme]</span>
+        <span class="px-2 py-0.5 rounded font-mono text-[11px] badge-spec">[Spekulation]</span>
+        <span class="px-2 py-0.5 rounded font-mono text-[11px] badge-contra">[Widerspruch / Defekt]</span>
+      </div>
+      <div class="text-slate-400 font-mono text-[11px]">
+        Datenstatus Simulator: <strong class="text-amber-300">100% Synthetisch (Keine externen API-Aufrufe / Keine Zugangsdaten)</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="max-w-[1600px] mx-auto w-full px-4 sm:px-6 py-6 space-y-10">
+
+    <!-- =====================================================================
+         SECTION C: INTERACTIVE SIMULATOR PROTOTYPE (672 QUARTER-HOURS, UTC)
+         ===================================================================== -->
+    <section id="sec-simulator" class="scroll-mt-20 space-y-6">
+
+      <!-- Simulator Section Header & Preset Bar -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30">TEIL C</span>
+              <h2 class="text-lg sm:text-xl font-bold text-white">
+                Interaktives Simulations- &amp; Audit-Testbed (672 Viertelstunden, UTC)
+              </h2>
+              <span class="px-2 py-0.5 rounded text-[11px] font-mono badge-model">[Synthetische Simulation]</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+              Untersuchen Sie live, wie sich der <strong class="text-rose-400">4x-SOC-Integrationsfehler (Δt = 1,0 h statt 0,25 h)</strong>, die <strong class="text-amber-300">Grenzfluss-Doppelzählung (15-GW-Block + cbpf)</strong>, das <strong class="text-rose-300">historische DE-Kernkraft-Artefakt</strong> und die <strong class="text-emerald-300">Speicher-Ko-Optimierung</strong> auf Residuallast, Preise und CO₂-Bilanz auswirken.
+            </p>
+          </div>
+
+          <!-- Quick Diagnostic Presets -->
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span class="text-xs text-slate-400 font-medium mr-1">Diagnose-Szenarien:</span>
+            <button id="preset-valid" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition">
+              1. Korrigiertes Zielmodell (Best Practice)
+            </button>
+            <button id="preset-baseline-bugs" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition">
+              2. Ausgangsmodell (Alle Defekte aktiv)
+            </button>
+            <button id="preset-double-count" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+              3. Doppelzählung (15-GW + cbpf)
+            </button>
+            <button id="preset-regenerate" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition" title="Neuen synthetischen Wetter-Seed erzeugen">
+              ↻ Wetter-Seed wechseln
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Control Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pt-4">
+
+          <!-- Control Block 1: SOC Timestep Scaling Bug Demonstrator -->
+          <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label class="text-xs font-semibold text-slate-200 uppercase tracking-wider">
+                  1. SOC-Zeitschritt-Integration
+                </label>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono badge-phys">[Physikalisch/Formal]</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mb-2.5">
+                Prüft <span class="font-mono text-slate-300">ΔE = P · Δt</span>. Im Ausgangsmodell fehlt der Faktor <span class="font-mono text-emerald-300">0,25 h</span> bei 15-Minuten-Schritten.
+              </p>
+              <select id="ctrl-dt-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500">
+                <option value="correct">Korrekt: Δt = 0,25 h (MW × 0,25 h = MWh)</option>
+                <option value="buggy">Defekt im Ausgangsmodell: Δt = 1,0 h (MW = MWh, 4x Fehler)</option>
+              </select>
+            </div>
+            <div id="dt-status-banner" class="mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-emerald-950/50 border border-emerald-700/40 text-emerald-300">
+              ✓ Energieerhaltung erfüllt (Δt = 0,25 h). Rote Vergleichskurve in Chart 2 zeigt den 4x-Defekt.
+            </div>
+          </div>
+
+          <!-- Control Block 2: Cross-Border Trade & Merit-Order Coupling -->
+          <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label class="text-xs font-semibold text-slate-200 uppercase tracking-wider">
+                  2. Handels- &amp; Merit-Order-Kopplung
+                </label>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono badge-model">[Modellannahme]</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mb-2.5">
+                Steuert, wie grenzüberschreitende Flüsse in Residuallast, Preisen und CO₂ abgebildet werden.
+              </p>
+              <select id="ctrl-trade-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500">
+                <option value="dynamic">Dynamische Zonale Grenzkopplung (FR/NO/CH vs. PL/CZ/NL Spread)</option>
+                <option value="static15">Statischer 15-GW-Importblock (Ausgangsmodell: cbpf nur in CO₂)</option>
+                <option value="doublecount">Fehlerhafte Doppelzählung (15-GW-Block + cbpf in Residuallast)</option>
+              </select>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <label for="ctrl-nuclear-mode" class="text-[11px] text-slate-300 font-medium">
+                DE-Kernkraft-Status:
+              </label>
+              <select id="ctrl-nuclear-mode" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-500">
+                <option value="ex_nuclear">Korrekt: DE 0 GW (seit 04/2023 ex-KKW)</option>
+                <option value="legacy_nuclear">Defekt: 4,0 GW DE-Kernkraft in Merit-Order</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Control Block 3: Storage Dispatch Strategy -->
+          <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label class="text-xs font-semibold text-slate-200 uppercase tracking-wider">
+                  3. Speicher-Dispatch-Modus
+                </label>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono badge-model">[Modellannahme]</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mb-2.5">
+                Vergleicht naive Residuallast-Glättung mit wirkungsgrad- und spreadbewusster Ko-Optimierung.
+              </p>
+              <select id="ctrl-dispatch-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500">
+                <option value="coopt">Ko-Optimierter Arbitrage-Dispatch (Preisspread &amp; η_RT)</option>
+                <option value="heuristic">Heuristische Glättung (Naive Residuallast-Schwellen)</option>
+                <option value="none">Kein Speicher (Referenzlauf ohne BESS)</option>
+              </select>
+            </div>
+            <div id="dispatch-status-banner" class="mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-sky-950/50 border border-sky-700/40 text-sky-300">
+              Ko-Optimierung: Lädt nur bei Spread &gt; Grenzkosten / η_RT + Degradationsprämie.
+            </div>
+          </div>
+
+          <!-- Control Block 4: Physical Parameter Sliders -->
+          <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200 uppercase tracking-wider">4. Systemparameter</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-mono badge-phys">[Parameter]</span>
+            </div>
+
+            <!-- Slider P_max -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-400">BESS Leistung <code class="text-slate-200">P_max</code></span>
+                <span id="val-pmax" class="font-mono font-semibold text-sky-400">12,0 GW</span>
+              </div>
+              <input id="slider-pmax" type="range" min="0" max="25" step="0.5" value="12" class="w-full" />
+            </div>
+
+            <!-- Slider E_max -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-400">BESS Kapazität <code class="text-slate-200">E_max</code></span>
+                <span id="val-emax" class="font-mono font-semibold text-sky-400">28,0 GWh</span>
+              </div>
+              <input id="slider-emax" type="range" min="2" max="60" step="1" value="28" class="w-full" />
+            </div>
+
+            <!-- Slider eta_RT -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-400">Round-Trip-Wirkungsgrad <code class="text-slate-200">η_RT</code></span>
+                <span id="val-eta" class="font-mono font-semibold text-emerald-400">86 %</span>
+              </div>
+              <input id="slider-eta" type="range" min="70" max="95" step="1" value="86" class="w-full" />
+            </div>
+
+            <!-- Slider NTC -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-400">Grenzkuppelkapazität <code class="text-slate-200">NTC / RAM</code></span>
+                <span id="val-ntc" class="font-mono font-semibold text-amber-400">15,0 GW</span>
+              </div>
+              <input id="slider-ntc" type="range" min="5" max="25" step="0.5" value="15" class="w-full" />
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- KPI SUMMARY CARDS (6 CARDS) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+
+        <!-- KPI 1: Wholesale Price -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-[11px] font-medium text-slate-400">Ø Börsenpreis (Woche)</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono badge-model">[Modellannahme]</span>
+          </div>
+          <div class="my-2">
+            <div id="kpi-price-avg" class="text-xl font-bold font-mono text-white">84,20 €/MWh</div>
+            <div id="kpi-price-spread" class="text-[11px] font-mono text-slate-400 mt-0.5">Min: -18,4 € | Max: 164,2 €</div>
+          </div>
+          <div id="kpi-price-delta" class="text-[11px] font-mono text-emerald-400 border-t border-slate-800/80 pt-1.5">
+            Spread-Dämpfung aktiv
+          </div>
+        </div>
+
+        <!-- KPI 2: Negative Price Intervals vs Negative Residual -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-[11px] font-medium text-slate-400">Negative Preise (&lt; 0 €)</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono badge-emp">[Empirisch/Modell]</span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="kpi-neg-prices" class="text-xl font-bold font-mono text-sky-400">28 QH</span>
+              <span id="kpi-neg-hours" class="text-xs font-mono text-slate-400">(7,0 h)</span>
+            </div>
+            <div id="kpi-neg-residual" class="text-[11px] font-mono text-slate-400 mt-0.5">
+              Exogen R_t &lt; 0: 64 QH (16,0 h)
+            </div>
+          </div>
+          <div id="kpi-curtailment-est" class="text-[11px] font-mono text-amber-300 border-t border-slate-800/80 pt-1.5">
+            Geschätzte Abregelung: 14,2 GWh
+          </div>
+        </div>
+
+        <!-- KPI 3: SOC Clipping Rate -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-[11px] font-medium text-slate-400">SOC-Klemm-Rate (Clipping)</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono badge-phys">[Physikalisch/Formal]</span>
+          </div>
+          <div class="my-2">
+            <div id="kpi-clip-active" class="text-xl font-bold font-mono text-emerald-400">4,2 %</div>
+            <div id="kpi-clip-compare" class="text-[11px] font-mono text-rose-400 mt-0.5">
+              Bei Δt=1,0h Defekt: 31,5 %
+            </div>
+          </div>
+          <div id="kpi-cycles" class="text-[11px] font-mono text-slate-400 border-t border-slate-800/80 pt-1.5">
+            Äquivalente Vollzyklen: 5,8 / Woche
+          </div>
+        </div>
+
+        <!-- KPI 4: Average CO2 Intensity -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-[11px] font-medium text-slate-400">Ø CO₂-Intensität (Verbrauch)</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono badge-model">[Modellannahme]</span>
+          </div>
+          <div class="my-2">
+            <div id="kpi-co2-cons" class="text-xl font-bold font-mono text-white">312 g/kWh</div>
+            <div id="kpi-co2-prod" class="text-[11px] font-mono text-slate-400 mt-0.5">
+              Inlands-Erzeugung: 328 g/kWh
+            </div>
+          </div>
+          <div id="kpi-co2-mef" class="text-[11px] font-mono text-amber-300 border-t border-slate-800/80 pt-1.5">
+            Ø Marginal (MEF): 518 g/kWh
+          </div>
+        </div>
+
+        <!-- KPI 5: Net Storage CO2 Effect -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-[11px] font-medium text-slate-400">Netto-Speicher-CO₂-Effekt</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono badge-model">[MEF-Bilanz]</span>
+          </div>
+          <div class="my-2">
+            <div id="kpi-bess-co2" class="text-xl font-bold font-mono text-emerald-400">-18.420 t CO₂</div>
+            <div id="kpi-bess-loss" class="text-[11px] font-mono text-slate-400 mt-0.5">
+              Wirkungsgradverluste: 26,4 GWh
+            </div>
+          </div>
+          <div id="kpi-bess-co2-note" class="text-[11px] font-mono text-slate-400 border-t border-slate-800/80 pt-1.5">
+            Verdrängt Gas/Kohle durch PV/Wind
+          </div>
+        </div>
+
+        <!-- KPI 6: Energy Balance Error -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-[11px] font-medium text-slate-400">Energiebilanz-Fehler</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono badge-phys">[Erhaltungssatz]</span>
+          </div>
+          <div class="my-2">
+            <div id="kpi-energy-error" class="text-xl font-bold font-mono text-emerald-400">0,00 GWh</div>
+            <div id="kpi-error-detail" class="text-[11px] font-mono text-slate-400 mt-0.5">
+              SOC-Fehler: 0 GWh | Handel: 0 GWh
+            </div>
+          </div>
+          <div id="kpi-audit-verdict" class="text-[11px] font-mono text-emerald-400 border-t border-slate-800/80 pt-1.5">
+            ✓ Bilanzgleichung konsistent
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SYNCHRONIZED INSPECTOR STATUS BAR -->
+      <div class="bg-slate-900/95 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+          <span class="text-slate-400">Zeitpunkt-Inspektor (Hover / Klick auf Diagramme):</span>
+          <span id="inspector-time" class="text-white font-semibold bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+            Tag 2 (Di) · 12:00 UTC (Index #144 / 672)
+          </span>
+        </div>
+        <div id="inspector-metrics" class="flex flex-wrap items-center gap-3 text-[11px]">
+          <span class="text-slate-300">R_exo: <strong class="text-sky-300">-- GW</strong></span>
+          <span class="text-slate-300">R_eff: <strong class="text-emerald-300">-- GW</strong></span>
+          <span class="text-slate-300">SOC (0,25h): <strong class="text-sky-300">-- %</strong></span>
+          <span class="text-slate-300">SOC (1,0h Bug): <strong class="text-rose-400">-- %</strong></span>
+          <span class="text-slate-300">Netto-Import: <strong class="text-amber-300">-- GW</strong></span>
+          <span class="text-slate-300">Preis: <strong class="text-white">-- €/MWh</strong></span>
+          <span class="text-slate-300">CO₂ (Verbr./MEF): <strong class="text-purple-300">-- / -- g/kWh</strong></span>
+        </div>
+      </div>
+
+      <!-- CHARTS GRID (5 INTERACTIVE HTML5 CANVASES) -->
+      <div class="space-y-5">
+
+        <!-- CHART 1: RESIDUALLAST & ÜBERSCHUSSPOTENZIAL VS. ABREGELUNG -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm sm:text-base font-bold text-white">
+                  Chart 1: Residuallast (GW) — Exogen vs. Nach Speicher &amp; Netto-Import
+                </h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Physikalisch: Bilanz]</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-contra">[Widerspruch: R_t &lt; 0 ≠ Abregelung]</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Negatives <code class="text-sky-300">R_exo &lt; 0</code> markiert lediglich <em>inländisches Überschusspotenzial</em> (Cyan-Fläche). Erst wenn nach Speicherladung und Exporten an der NTC-Grenze noch Überschuss verbleibt, entsteht physikalisches <em>Curtailment-Potenzial</em> (Rot/Orange-Fläche).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span>Exogen R_exo</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-emerald-400 inline-block"></span>Effektiv R_eff (nach BESS &amp; Handel)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 bg-sky-500/30 border border-sky-400 inline-block"></span>Überschusspotenzial</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 bg-rose-500/40 border border-rose-400 inline-block"></span>Geschätzte Abregelung</span>
+            </div>
+          </div>
+          <div class="canvas-container h-[230px]">
+            <canvas id="canvas-chart1"></canvas>
+          </div>
+        </div>
+
+        <!-- CHART 2: BATTERIESPEICHER SOC & 4x-INTEGRATIONSFEHLER (CLIPPING DEMONSTRATOR) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm sm:text-base font-bold text-white">
+                  Chart 2: Batteriespeicher-SOC (GWh &amp; %) und Lade-/Entladeleistung (GW) — Der 4x-Integrationsfehler im Vergleich
+                </h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Physikalisch: dE = P · dt]</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-contra">[Defekt: dt = 1,0 h statt 0,25 h]</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Vergleicht live die physikalisch korrekte SOC-Trajektorie (<code class="text-sky-300">Δt = 0,25 h</code>, durchgezogen) mit dem unkorrigierten 15-Minuten-Update (<code class="text-rose-400">Δt = 1,0 h</code>, gestrichelt). Rote Markierungen am oberen/unteren Rand zeigen die massiven 4x-Klemmfehler (SOC-Clipping).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-sky-400 inline-block"></span>SOC Korrekt (Δt=0,25h)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 border-b-2 border-dashed border-rose-400 inline-block"></span>SOC Defekt (Δt=1,0h)</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-emerald-500/50 inline-block"></span>Entladen (+GW)</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-indigo-500/50 inline-block"></span>Laden (-GW)</span>
+            </div>
+          </div>
+          <div class="canvas-container h-[240px]">
+            <canvas id="canvas-chart2"></canvas>
+          </div>
+        </div>
+
+        <!-- CHART 3: GRENZÜBERSCHREITENDE FLÜSSE NACH NACHBARCLUSTERN -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm sm:text-base font-bold text-white">
+                  Chart 3: Grenzüberschreitende Flüsse (GW) — CO₂-arme Nachbarn (FR/CH/NO/DK) vs. Fossil-geprägte Nachbarn (PL/CZ/NL)
+                </h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-model">[Modellannahme: Zonale Spreads]</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Positive Werte = Import nach DE; Negative Werte = Export aus DE. Zeigt den Kontrast zwischen richtungsaufgelösten Clusterflüssen und dem pauschalen statischen <code class="text-amber-300">15-GW-Importblock</code> des Ausgangsmodells.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-teal-400/60 inline-block"></span>Cluster CO₂-arm (FR/CH/NO)</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-amber-500/60 inline-block"></span>Cluster Fossil (PL/CZ/NL)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-white inline-block"></span>Netto-Import Gesamt</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 border-b border-dashed border-rose-400 inline-block"></span>Statischer 15-GW-Block</span>
+            </div>
+          </div>
+          <div class="canvas-container h-[220px]">
+            <canvas id="canvas-chart3"></canvas>
+          </div>
+        </div>
+
+        <!-- CHART 4: DAY-AHEAD MODELLPREIS (672 PUNKTE) + LIVE MERIT-ORDER-KURVE -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <!-- Left 2/3: 672-Point Price Time Series -->
+          <div class="xl:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+            <div>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-sm sm:text-base font-bold text-white">
+                      Chart 4A: Day-Ahead / Intraday-Modellpreis (€/MWh) über 672 Viertelstunden
+                    </h3>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-model">[Merit-Order-Schnittpunkt]</span>
+                  </div>
+                  <p class="text-xs text-slate-400 mt-0.5">
+                    Gegenüberstellung von Preis ohne Speicher/Handelsreform (grau) und aktivem Szenariopreis (gelb/cyan). Negative Preise unter 0 €/MWh sind farblich hervorgehoben.
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
+                  <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-500 inline-block"></span>Exogener Referenzpreis</span>
+                  <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-amber-400 inline-block"></span>Aktiver Modellpreis</span>
+                  <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-sky-500/40 border border-sky-400 inline-block"></span>Preis &lt; 0 €/MWh</span>
+                </div>
+              </div>
+              <div class="canvas-container h-[240px]">
+                <canvas id="canvas-chart4a"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 1/3: Interactive Merit-Order Curve at Hovered Timestamp t -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <h3 class="text-sm font-bold text-white">
+                  Chart 4B: Merit-Order-Kurve am Zeitpunkt <span id="mo-time-label" class="text-sky-400 font-mono">#144</span>
+                </h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-model">[Preissetzung]</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mb-2">
+                Bewegen Sie den Mauszeiger über ein beliebiges Zeitreihen-Chart, um den Kraftwerkseinsatz und die Verschiebung der Nachfrage durch Speicher &amp; Handel live zu prüfen.
+              </p>
+              <div class="canvas-container h-[215px]">
+                <canvas id="canvas-chart4b"></canvas>
+              </div>
+            </div>
+            <div id="mo-marginal-info" class="mt-2 pt-2 border-t border-slate-800 text-[11px] font-mono text-slate-300 flex items-center justify-between">
+              <span>Preissetzender Block: <strong class="text-amber-300">Steinkohle / GuD</strong></span>
+              <span>Grenzkosten: <strong class="text-white">88,4 €/MWh</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHART 5: CO2-INTENSITÄT (INLAND vs. VERBRAUCHSBILANZ vs. MARGINALER EMISSIONSFAKTOR MEF) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm sm:text-base font-bold text-white">
+                  Chart 5: CO₂-Intensität (g CO₂/kWh) — Inlands-Erzeugung vs. Verbrauchsbilanz (Flow-Tracing) vs. Marginaler Faktor (MEF)
+                </h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-model">[Methoden-Vergleich: AEF vs. MEF]</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Zeigt warum ein Speicher, der nach dem <em>Durchschnittsmix (AEF)</em> vermeintlich „grün“ lädt, bei hohem <em>Marginalem Emissionsfaktor (MEF)</em> der Residuallast tatsächlich zusätzliche Kohle-/Gasverstromung auslösen kann.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span>Inlands-Erzeugung (AEF_prod)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-purple-400 inline-block"></span>Verbrauchsbilanz inkl. Import (AEF_cons)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 border-b border-dashed border-amber-400 inline-block"></span>Marginaler Faktor (MEF)</span>
+            </div>
+          </div>
+          <div class="canvas-container h-[220px]">
+            <canvas id="canvas-chart5"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION A: CRITICAL EVALUATION OF BASELINE ASSUMPTIONS
+         ===================================================================== -->
+    <section id="sec-part-a" class="scroll-mt-20 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">TEIL A</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">
+            Kritische Bewertung der aktuellen Modellannahmen &amp; Expliziter Widerspruch
+          </h2>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">
+          Strikte Trennung zwischen physikalisch-formalen Gesetzmäßigkeiten, gesicherter empirischer Marktevidenz, vereinfachenden Modellannahmen und unzulässiger Spekulation.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- Contradiction 1: SOC Timestep Defect -->
+        <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-bold text-rose-300">
+              1. Widerspruch: Fehlende Zeitschritt-Skalierung im 15-Minuten-SOC-Update (MW ≠ MWh)
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono shrink-0 badge-phys">[Physikalisch / Formal]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong>Befund im Ausgangsmodell:</strong> Bei einer viertelstündlichen Auflösung ($T = 672$ Punkte, $\Delta t = 0{,}25\text{ h}$) wird die Leistung $P_t$ ($\text{MW}$) ohne den Integrationsfaktor $\Delta t$ direkt auf den Energieinhalt $E_t$ ($\text{MWh}$) addiert:
+            <code class="block my-2 p-2 rounded bg-slate-900 text-rose-300 font-mono text-xs border border-rose-900/50">
+              FEHLERHAFT: SOC(t) = SOC(t-1) + [ η_chg · P_chg(t) - (1/η_dis) · P_dis(t) ] · 1,0 h
+            </code>
+            <code class="block my-2 p-2 rounded bg-slate-900 text-emerald-300 font-mono text-xs border border-emerald-900/50">
+              PHYSIKALISCH KORREKT: SOC(t) = SOC(t-1) + [ η_chg · P_chg(t) - (1/η_dis) · P_dis(t) ] · 0,25 h
+            </code>
+          </p>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Physikalische Verletzung des Energieerhaltungssatzes <span class="font-mono text-emerald-400">[Physikalisch/Formal]</span>:</strong> Der Speicher erzeugt bzw. vernichtet im Modell in jeder Viertelstunde exakt das Vierfache der physikalisch übertragenen Energiemenge. Seine effektive Speicherkapazität schrumpft relativ zur Leistung um den Faktor 4 (ein realer 2-Stunden-Speicher verhält sich im Modell wie ein 30-Minuten-Speicher).</li>
+            <li><strong>Kaskadenfehler für Preis- und CO₂-Features <span class="font-mono text-amber-300">[Modellannahme]</span>:</strong> Durch die 4-fach überhöhte Steigung $\frac{d\text{SOC}}{dt}$ erreicht das Modell nach wenigen Viertelstunden die oberen oder unteren Klemmgrenzen ($\text{SOC} = 0$ oder $E_{\max}$, sogenanntes <em>SOC-Clipping</em>). Dadurch bricht die Speicherwirkung mitten in der realen PV-Mittagsspitze oder Abendrampe abrupt ab und erzeugt künstliche Sprungstellen in der modifizierten Residuallast.</li>
+          </ul>
+        </div>
+
+        <!-- Contradiction 2: Static 15 GW Block vs. cbpf -->
+        <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-bold text-rose-300">
+              2. Widerspruch: Schizophrenie zwischen 15-GW-Merit-Order-Importblock und cbpf-Flüssen
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono shrink-0 badge-contra">[Widerspruch / Defekt]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong>Befund im Ausgangsmodell:</strong> In der Preisbildung (Merit-Order) liegt ein statischer synthetischer Importblock von $15\text{ GW}$, während reale physische Grenzflüsse (`cbpf` aus Energy-Charts) nur in der nachgelagerten CO₂-Bilanz verwendet werden.
+          </p>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Ökonomisch-physikalische Inkonsistenz <span class="font-mono text-emerald-400">[Physikalisch/Formal]</span>:</strong> Stromhandel wirkt nicht als fixes $15\text{ GW}$-Kraftwerk zu einem konstanten Angebotspreis. In Stunden, in denen Deutschland real $12\text{ GW}$ <em>exportiert</em> (weil Wind/PV im Inland hoch sind), unterstellt der statische $15\text{ GW}$-Importblock in der Merit-Order weiterhin billiges Auslandsangebot von bis zu $15\text{ GW}$ und drückt den Modellpreis künstlich nach unten, obwohl der Export die inländische Residuallast real <em>erhöht</em> und Preise nach oben stützt <span class="font-mono text-sky-300">[Empirische Evidenz]</span>.</li>
+            <li><strong>Gefahr der Doppelzählung bei naiver Korrektur <span class="font-mono text-emerald-400">[Physikalisch/Formal]</span>:</strong> Würde man `cbpf` zusätzlich in die Residuallast aufnehmen, ohne den $15\text{ GW}$-Block aus der Merit-Order zu streichen, würde die Importkapazität doppelt gezählt (bis zu $30\text{ GW}$ Schein-Import).</li>
+          </ul>
+        </div>
+
+        <!-- Contradiction 3: German Nuclear in Merit Order -->
+        <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-bold text-rose-300">
+              3. Widerspruch: Inländische Kernkraft in einer deutschen Merit-Order
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono shrink-0 badge-emp">[Empirische Evidenz]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong>Befund im Ausgangsmodell:</strong> Die beschriebene Merit-Order für Deutschland enthält „Kernkraft“ als reguläre Erzeugungsstufe neben Braunkohle, Steinkohle und Gas.
+          </p>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Faktischer Anachronismus <span class="font-mono text-sky-300">[Empirische Evidenz]</span>:</strong> Seit dem <strong>15. April 2023</strong> (Abschaltung von Isar 2, Emsland und Neckarwestheim 2) beträgt die installierte und verfügbare inländische Kernkraftleistung in der Gebotszone DE-LU exakt $0\text{ MW}$ (siehe SMARD / Bundesnetzagentur).</li>
+            <li><strong>Konsequenz für das Modell <span class="font-mono text-amber-300">[Modellannahme]</span>:</strong> Ein inländischer Kernkraftblock am unteren Rand der Merit-Order verschiebt alle nachfolgenden fossilen Kraftwerksblöcke (Braunkohle, Steinkohle, Gas) systematisch nach rechts und unterschätzt den Großhandelspreis in mittleren und hohen Laststunden. Nur für historische Backtests vor 04/2023 darf inländische Kernkraft aktiv sein; seitdem gelangt Kernenergie ausschließlich über grenzüberschreitende Importe (insb. Frankreich, Schweiz, Tschechien) in die deutsche Bilanz.</li>
+          </ul>
+        </div>
+
+        <!-- Contradiction 4: Negative Residual Load != Curtailment != Negative Price -->
+        <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-bold text-rose-300">
+              4. Widerspruch: Negativer Residual vs. Abregelung (Curtailment) vs. Negative Preise
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono shrink-0 badge-emp">[Empirische Evidenz]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong>Explizite Klarstellung:</strong> $R^{\text{exo}}_t = L_t - G_{\text{EE},t} < 0$ bedeutet weder automatisch Abregelung noch zwingend negative Börsenpreise; umgekehrt treten negative Preise und Redispatch-Abregelungen regelmäßig schon bei $R^{\text{exo}}_t > 0$ auf!
+          </p>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Warum $R^{\text{exo}}_t < 0$ ohne Abregelung möglich ist <span class="font-mono text-emerald-400">[Physikalisch/Formal]</span>:</strong> Solange die Summe aus Netto-Exportkapazität ($\text{Export}_t \le \text{NTC}_t$) und flexibler Speicheraufnahme ($P^{\text{chg}}_t$ aus Pumpspeichern + BESS) den inländischen Überschuss $|R^{\text{exo}}_t|$ vollständig aufnimmt, wird keine einzige Kilowattstunde wegen nationalem Energieüberschuss abgeregelt.</li>
+            <li><strong>Warum Abregelung schon bei $R^{\text{exo}}_t > 0$ stattfindet <span class="font-mono text-sky-300">[Empirische Evidenz]</span>:</strong> Der Großteil der realen Abregelung in Deutschland (Einspeisemanagement / Redispatch 2.0, laut BNetzA-Quartalsberichten mehrere TWh/Jahr) entsteht durch <em>interne Übertragungs- und Verteilnetzengpässe</em> (Nord-Süd-Leitungsengpässe bei Starkwind), während die einheitliche Gebotszone DE-LU bilanziell noch eine deutlich positive Residuallast aufweist. Ein Ein-Knoten-Modell (Copperplate) kann netzbedingtes Curtailment prinzipiell nicht beobachten <span class="font-mono text-purple-300">[Spekulation bei Copperplate-Modellen]</span>.</li>
+            <li><strong>Warum negative Preise schon bei $R^{\text{exo}}_t > 0$ auftreten <span class="font-mono text-sky-300">[Empirische Evidenz]</span>:</strong> Durch thermischen Must-Run (KWK-Wärmeverpflichtung, Systemdienstleistungen, Mindestlast und hohe Wiederanfahrkosten von Braunkohleblöcken) sowie ungeförderte/geförderte EE-Gebotsstrukturen (§ 51 EEG-Stundenregel) kippt der Preis oft schon bei $R^{\text{eff}}_t \in [+5\text{ GW}, +15\text{ GW}]$ ins Negative.</li>
+          </ul>
+        </div>
+
+        <!-- Contradiction 5: Heuristic Storage & CO2 Fallacy -->
+        <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-bold text-rose-300">
+              5. Widerspruch: Heuristische Speicherszenarien &amp; die AEF-vs.-MEF-Emissionsfalle
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono shrink-0 badge-model">[Modellannahme / Kritik]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong>Befund im Ausgangsmodell:</strong> Heuristische Speicherszenarien verschieben Residuallast und berechnen CO₂-Effekte über durchschnittliche Carrierfaktoren (Average Emission Factor, $\text{AEF}$).
+          </p>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Physikalische Wirkungsgrad-Hürde <span class="font-mono text-emerald-400">[Physikalisch/Formal]</span>:</strong> Wegen $\eta_{\text{RT}} = \eta_{\text{chg}} \cdot \eta_{\text{dis}} < 1$ (real für Großbatterien inkl. Transformator und Hilfsverbrauch ca. $82\text{--}88\%$) verbraucht jede ausgespeicherte MWh exakt $\frac{1}{\eta_{\text{RT}}} \approx 1{,}14\text{--}1{,}22\text{ MWh}$ Ladestrom. Ein Speicher reduziert die Systememissionen in einer Woche genau dann, wenn für den <strong>marginalen Emissionsfaktor ($\text{MEF}_t$)</strong> gilt:
+              $$\sum_{t} \left( P^{\text{dis}}_t \cdot \text{MEF}_t - P^{\text{chg}}_t \cdot \text{MEF}_t \right) \Delta t > 0 \implies \frac{\text{MEF}_{\text{Entladen}}}{\text{MEF}_{\text{Laden}}} > \frac{1}{\eta_{\text{RT}}}$$
+            </li>
+            <li><strong>Die Nacht-Lade-Falle <span class="font-mono text-sky-300">[Empirische Evidenz]</span>:</strong> Eine naive Residuallast-Heuristik, die nachts im Lasttal lädt (wenn Braunkohle oder Steinkohle mit $\text{MEF} \approx 820\text{--}1050\text{ g/kWh}$ preissetzend ist) und tagsüber oder abends Gas ($\text{MEF} \approx 380\text{--}450\text{ g/kWh}$) verdrängt, <strong>erhöht</strong> den realen CO₂-Ausstoß massiv, selbst wenn der durchschnittliche Strommix ($\text{AEF}$) nachts wegen Windstrom optisch moderat aussieht!</li>
+          </ul>
+        </div>
+
+        <!-- Contradiction 6: National Aggregation of cbpf -->
+        <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-bold text-rose-300">
+              6. Widerspruch: Nationale Saldierung physischer Grenzflüsse (cbpf) in der CO₂-Bilanz
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono shrink-0 badge-phys">[Physikalisch / Bilanz]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong>Befund im Ausgangsmodell:</strong> Physische Grenzflüsse (`cbpf`) werden erst national zu einem einzigen Netto-Import/Export-Saldo aggregiert und danach mit einem pauschalen Importfaktor bewertet.
+          </p>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Auslöschung von Richtungs- und Transitinformation <span class="font-mono text-emerald-400">[Physikalisch/Formal]</span>:</strong> Importiert Deutschland in einer Viertelstunde gleichzeitig $+5\text{ GW}$ aus Frankreich/Norwegen ($\approx 30\text{--}50\text{ g CO}_2/\text{kWh}$) und exportiert $-5\text{ GW}$ nach Polen/Niederlande, ist der nationale Netto-Saldo exakt $0\text{ GW}$. Die nationale Vorab-Saldierung ignoriert den gesamten Importstrommix.</li>
+            <li><strong>Notwendigkeit richtungsgetrennter Grenzbilanzierung <span class="font-mono text-amber-300">[Modellannahme]</span>:</strong> Für eine valide Verbrauchsbilanz müssen Brutto-Importe $\text{Imp}_{b,t} = \max(0, f_{b \to \text{DE}, t})$ je Nachbarzone $b \in \{\text{FR, CH, NO2, SE4, DK1, DK2, NL, BE, AT, PL, CZ}\}$ mit dem jeweiligen zeitaufgelösten Zonen-Emissionsfaktor $e_{b,t}$ gewichtet oder über eine lineare Flussverfolgungsmatrix (Flow-Tracing) gelöst werden.</li>
+          </ul>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         DETAILED ANSWERS TO QUESTIONS 1 TO 6
+         ===================================================================== -->
+    <section id="sec-questions" class="scroll-mt-20 space-y-6">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-8">
+        <div class="border-b border-slate-800 pb-4">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40">FRAGEN 1–6</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">
+              Systematische Beantwortung der sechs Leitfragen
+            </h2>
+          </div>
+          <p class="text-sm text-slate-400 mt-1">
+            Physikalische Gleichungen, Methodenvergleich, Datenanforderungskatalog, Kausalitäts- &amp; Endogenitätsanalyse sowie Leakage-freies Validierungsdesign.
+          </p>
+        </div>
+
+        <!-- QUESTION 1 -->
+        <div class="space-y-3 border-b border-slate-800/80 pb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-sky-300">
+              Frage 1: Wie beeinflussen Speicher und Stromhandel Residuallast, Merit-Order, negative Preise, Curtailment und CO₂ physikalisch?
+            </h3>
+            <div class="flex gap-1.5">
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Physikalisch / Formal]</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-emp">[Empirische Evidenz]</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-300">
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+              <h4 class="font-semibold text-white">A. Effektive Residuallast &amp; Knotenbilanz <span class="text-[11px] font-mono text-emerald-400">[Physikalisch/Formal]</span></h4>
+              <p>
+                Für jedes Viertelstundenintervall $t$ mit $\Delta t = 0{,}25\text{ h}$ lautet die exakte thermische Residuallast, die durch regelbare inländische Kraftwerke gedeckt werden muss:
+              </p>
+              <div class="p-2.5 rounded bg-slate-900 font-mono text-xs text-sky-200 border border-slate-800">
+                R_eff(t) = R_exo(t) + [ P_chg(t) - P_dis(t) ] - [ Imp_net(t) ] + Curtailment(t)
+              </div>
+              <p class="text-xs text-slate-400">
+                wobei $\text{Imp}_{\text{net}}(t) = \sum_b f_{b \to \text{DE}}(t)$ der Netto-Import (positiv bei Import, negativ bei Export) ist. Speicher verschieben Energie ausschließlich intertemporal ($\sum_t E_{\text{dis}} = \eta_{\text{RT}} \sum_t E_{\text{chg}}$); Handel verschiebt Leistung räumlich zwischen Gebotszonen unter Einhaltung der Übertragungsgrenzen (RAM/NTC).
+              </p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+              <h4 class="font-semibold text-white">B. Merit-Order-Krümmung, Negative Preise &amp; CO₂ <span class="text-[11px] font-mono text-sky-300">[Empirische Evidenz]</span></h4>
+              <ul class="list-disc pl-4 space-y-1 text-xs">
+                <li><strong>Nichtlineare Preiswirkung (Konvexität der Merit-Order):</strong> Da die Angebotskurve am linken Rand (Must-Run/Überschuss, $< 0\text{ €/MWh}$) und am rechten Rand (Spitzenlast-Gasturbinen/Knappheit, $> 200\text{ €/MWh}$) extrem steil verläuft, im mittleren Bereich (Kohle/GuD) jedoch flacher ist, senken Speicher und Grenzkopplung die Preisvarianz und kappen Preisspitzen deutlich stärker als den Mittelwert.</li>
+                <li><strong>Negative Preise:</strong> Speicherladung ($+P_{\text{chg}}$) und Exporte ($-\text{Imp}_{\text{net}}$) verschieben die effektive Nachfrage bei Überschuss nach rechts aus der steilen Negativpreis-Zone heraus.</li>
+                <li><strong>Curtailment:</strong> Unterscheidet sich zwingend in (1) <em>bilanzielles Überschuss-Curtailment</em> (wenn $R_{\text{exo}} + P_{\text{chg,max}} + \text{Export}_{\max} < P_{\text{MustRun,min}}$) und (2) <em>lokales Netzengpass-Curtailment</em> (Redispatch), das nur mit Netztopologie/PTDF-Daten erklärbar ist.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUESTION 2 -->
+        <div class="space-y-3 border-b border-slate-800/80 pb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-sky-300">
+              Frage 2: Vergleich von heuristischen Dispatch-Szenarien, datengetriebenen Modellen und gemeinsamer Optimierung (Ko-Optimierung)
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-model">[Methoden-Evaluation]</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-950 text-slate-300 border-b border-slate-800">
+                  <th class="p-3 font-semibold">Kriterium</th>
+                  <th class="p-3 font-semibold text-amber-300">1. Heuristische Dispatch-Szenarien (Ausgangsmodell)</th>
+                  <th class="p-3 font-semibold text-sky-300">2. Datengetriebene Modelle (ML / Ökonometrie)</th>
+                  <th class="p-3 font-semibold text-emerald-300">3. Gemeinsame Optimierung (LP/MILP Ko-Optimierung)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tr class="bg-slate-950/30">
+                  <td class="p-3 font-semibold text-white">Funktionsprinzip</td>
+                  <td class="p-3">Feste Schwellenwerte auf $R^{\text{exo}}_t$ oder Uhrzeit-Regeln (z. B. Laden 11–15 Uhr, Entladen 18–21 Uhr).</td>
+                  <td class="p-3">Gelernte nichtlineare Abbildung $f_\theta(X_t) \to (\hat{p}_t, \widehat{\text{CO}_2}_t)$ aus historischen Features.</td>
+                  <td class="p-3">Simultane Minimierung der Gesamtsystemkosten über Erzeugung, BESS-SOC und Zonenaustausch.</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-semibold text-white">Physikalische Konsistenz <span class="font-mono text-[10px] text-emerald-400">[Formal]</span></td>
+                  <td class="p-3">Schwach: Ignoriert Wirkungsgradhürde ($\eta_{\text{RT}}$) und Preis-Rückkopplung (Kannibalisierung).</td>
+                  <td class="p-3">Keine inhärente Garantie für Energieerhaltung ($\sum \Delta \text{SOC}$) ohne Physics-Informed-Constraints.</td>
+                  <td class="p-3">Exakt: Erfüllt $\text{SOC}_t$-Dynamik, $P_{\max}$, $E_{\max}$, Wirkungsgrad und NTC/PTDF-Flussgrenzen strikt.</td>
+                </tr>
+                <tr class="bg-slate-950/30">
+                  <td class="p-3 font-semibold text-white">Umgang mit Markt-Strukturwandel</td>
+                  <td class="p-3">Überschätzt Arbitragegewinne massiv bei wachsendem BESS-Zubau (keine Sättigung).</td>
+                  <td class="p-3">Veraltet bei Regimewechseln (z. B. KKW-Ausstieg 04/2023, Core-FBMC-Einführung, BESS-Boom 2024–2026).</td>
+                  <td class="p-3">Kann Strukturbrüche (neue BESS-GW, geänderte CO₂-/Gaspreise) kausal und kontrafaktisch abbilden.</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-semibold text-white">Hauptschwäche / Risiko</td>
+                  <td class="p-3">Führt oft zu unökonomischen Zyklen und falschem Vorzeichen beim CO₂-Effekt.</td>
+                  <td class="p-3">Simultaneitätsbias, wenn realisierte Flüsse (`cbpf`) naiv als exogene Features genutzt werden.</td>
+                  <td class="p-3">Perfekte-Voraussicht-Bias (Perfect Foresight) über 168 h und Vernachlässigung von FCR/aFRR-Vorhaltung.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-xs text-slate-400">
+            <strong>Empfehlung für das Zielsystem <span class="font-mono text-amber-300">[Modellannahme]</span>:</strong> Ein <em>hybrides zweistufiges Modell</em> ist überlegen: Stufe 1 löst ein schlankes, rollierendes 24–36h-LP (ohne Zukunftsleck über den gesamten 7-Tage-Horizont!) zur physikalisch konsistenten Bestimmung der Schattenpreise, Speicherfahrpläne und Netto-Austauschpositionen; Stufe 2 nutzt einen regularisierten Gradient-Boosting-/Regressions-Layer für nicht-modellierte Markt-Mikrostrukturen (Must-Run-Steifigkeit, Gebotsaufschläge).
+          </p>
+        </div>
+
+        <!-- QUESTION 3 -->
+        <div class="space-y-3 border-b border-slate-800/80 pb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-sky-300">
+              Frage 3: Welche Daten werden für Länderflüsse, Netzrestriktionen, Speicherverfügbarkeit, Wirkungsgrade und Importemissionen benötigt?
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-emp">[Empirische Datenquellen]</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs text-slate-300">
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div class="font-bold text-white">1. Länderflüsse (Kommerziell vs. Physisch)</div>
+              <p>Strikte Trennung zwischen <strong>kommerziellen Fahrplänen (Scheduled Commercial Exchanges, Day-Ahead/Intraday)</strong>, die für die Merit-Order-Preisbildung relevant sind, und <strong>physischen Lastflüssen (`cbpf`, Cross-Border Physical Flows)</strong> inkl. Ringflüssen (Loop Flows) für die physikalische CO₂-Bilanz (Quelle: ENTSO-E TP / SMARD / Energy-Charts).</p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div class="font-bold text-white">2. Netzrestriktionen (Core FBMC &amp; NTC)</div>
+              <p>Für die Core-Region: Veröffentlichte Day-Ahead <strong>Flow-Based Market Coupling (FBMC)</strong> Parameter der JAO (Joint Allocation Office): Critical Network Elements with Contingencies (CNEC), <strong>Remaining Available Margin (RAM)</strong> und Zonen-PTDF-Matrizen sowie Min/Max Net Positions; für Nicht-Core-Grenzen (z. B. CH, NO2, SE4): bilaterale <strong>NTC-Profile</strong> und HVDC-Wartungspläne (NorGer, NordLink, Baltic Cable).</p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div class="font-bold text-white">3. Speicherverfügbarkeit &amp; Cross-Market-Bindung</div>
+              <p>Installierte Leistung/Kapazität aus dem <strong>Marktstammdatenregister (MaStR / Battery-Charts RWTH Aachen)</strong>, zwingend bereinigt um (a) unflexible Heimspeicher-Eigenverbrauchslogik und (b) Großspeicher-Kapazität, die in <strong>FCR (Primärregelleistung)</strong> und <strong>aFRR (Sekundärregelleistung)</strong> gebunden ist (Quelle: regelleistung.net) und daher nicht frei für Großhandels-Arbitrage zur Verfügung steht.</p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div class="font-bold text-white">4. Wirkungsgrade &amp; Degradationskosten</div>
+              <p>Getrennte AC-seitige Lade-/Entladewirkungsgrade ($\eta_{\text{chg}}, \eta_{\text{dis}}$ inkl. Wechselrichter-, Transformator- und HVAC-Hilfsstromverlusten, typ. $\eta_{\text{RT}} \approx 83\text{--}87\%$ bei BESS, $75\text{--}80\%$ bei Pumpspeichern) sowie ein ökonomischer <strong>Zyklendegradations-Schwellenwert</strong> ($c_{\text{deg}} \approx 10\text{--}20\text{ €/MWh}$), unterhalb dessen kein realer Händler die Batterie verschleißt.</p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div class="font-bold text-white">5. Zeitaufgelöste Importemissionen</div>
+              <p>Statt fixer Länderfaktoren: Viertelstündliche/stündliche Erzeugungszeitreihen je Energieträger aller 11 Nachbar-Gebotszonen aus ENTSO-E TP, verknüpft über eine <strong>lineare Flussverfolgungs-Inversion (Flow-Tracing: $(\mathbf{I} - \mathbf{A}_t)^{-1}$)</strong> sowie brennstoffspezifische Wirkungsgrad- und Emissionsfaktoren (UBA / IPCC).</p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div class="font-bold text-white">6. Brennstoff-, EUA- &amp; Kraftwerksausfalldaten</div>
+              <p>Tägliche Spotpreise für Erdgas (TTF / THE), Steinkohle (API2) und EU-ETS-Zertifikate (EUA) zur dynamischen Berechnung der kurzfristigen Grenzkosten (SRMC) und des Fuel-Switch-Preises, ergänzt um Kraftwerks-Nichtverfügbarkeiten (REMIT Urgent Market Messages, UMM).</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUESTION 4 -->
+        <div class="space-y-3 border-b border-slate-800/80 pb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-sky-300">
+              Frage 4: Wie vermeidet man Doppelzählung, Endogenität und unzulässige Kausalaussagen?
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Ökonometrische &amp; Physikalische Strenge]</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300">
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+              <h4 class="font-bold text-rose-300">1. Ausschluss von Doppelzählung</h4>
+              <p>
+                <strong>Entweder-Oder-Invariante für Grenzflüsse:</strong> Ein Modell darf Auslandsimporte <em>entweder</em> als Nachfrageverschiebung auf der Residuallastseite ($R_{\text{eff},t} = R_{\text{exo},t} - \widehat{\text{Imp}}_{\text{net},t}$) abbilden <em>oder</em> als preiselastische Angebots-/Nachfrageblöcke innerhalb der gekoppelten Merit-Order – <strong>niemals beides gleichzeitig</strong>. Genauso muss geklärt sein, ob die verwendete Netzlast ($L_t$) den Ladestrom von Großspeichern und Pumpspeichern bereits enthält; falls ja, darf ein synthetisches Speicherszenario nur die <em>Differenz</em> $\Delta P_{\text{BESS},t}$ zur historischen Speicherfahrweise addieren.
+              </p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+              <h4 class="font-bold text-amber-300">2. Vermeidung von Endogenität (Simultaneitätsbias)</h4>
+              <p>
+                Realisierte Grenzflüsse ($\text{cbpf}_t$) und realisierte Speicherflüsse sind <strong>endogene Gleichgewichtsergebnisse</strong> des Preises $p_t$: Weil $p_{\text{DE},t}$ hoch ist, importiert Deutschland Strom. Nutzt man $\text{cbpf}_t$ direkt als Feature in einer Preisregression, entsteht schwerer Simultaneitätsbias (und im Prognosebetrieb ein Zukunftsleck, da $\text{cbpf}_t$ zum Zeitpunkt $D-1$ unbekannt ist).
+                <br/><strong class="text-emerald-300">Lösung:</strong> Nur <em>exogene Instrumente / Treiber</em> als Features verwenden: Prognostizierte Residuallasten der Nachbarzonen ($\hat{R}^{\text{exo}}_{b,t}$), französische Kernkraftverfügbarkeit, nordische Speicherfüllstände und vorab publizierte JAO-RAM/NTC-Grenzen.
+              </p>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+              <h4 class="font-bold text-sky-300">3. Verbot unzulässiger Kausalaussagen</h4>
+              <p>
+                Szenariorechnungen auf einer festen Merit-Order sind <em>komparativ-statische Partialanalysen (ceteris paribus)</em>, keine kausale Marktevaluation. Bei großen BESS-Kapazitäten ($> 10\text{ GW}$) verändern Kraftwerksbetreiber ihre Gebotsstrategien und den Kraftwerks-Commitment-Plan (Unit Commitment). Aussagen über CO₂-Einsparungen müssen zwingend als <em>„modellierte Verdrängung unter konstanten Gebotskurven“</em> formuliert und mit der Unsicherheitsspanne zwischen Inlands-MEF und europäischem gekoppeltem MEF ausgewiesen werden.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUESTION 5 -->
+        <div class="space-y-3 border-b border-slate-800/80 pb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-sky-300">
+              Frage 5: Chronologische Holdout- und Ablationsvalidierung ohne Zukunftslecks (Zero Data Leakage)
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Validierungs-Architektur]</span>
+          </div>
+          <div class="space-y-3 text-xs sm:text-sm text-slate-300">
+            <p>
+              Für ein viertelstündliches 7-Tage-Prognosemodell ($H = 672$ Punkte, UTC) führt jede zufällige Kreuzvalidierung (Random K-Fold) wegen starker Autokorrelation von Wetter, Last und Brennstoffpreisen zu massivem Data Leakage. Erforderlich ist ein <strong>Expanding-Window Walk-Forward-Design mit Embargo-Zone (Purged Gap)</strong>:
+            </p>
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-3 text-xs">
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                <div class="font-mono text-sky-400 font-bold mb-1">1. Informations-Cutoff t_0</div>
+                <p class="text-slate-300">
+                  Für jeden Prognoselauf mit Start $t_0$ (z. B. täglich 08:00 UTC vor der Day-Ahead-Auktion um 12:00 CET) dürfen ausschließlich Daten mit <strong>Publikationszeitstempel $\le t_0$</strong> genutzt werden (Point-in-Time Weather &amp; Load Forecasts statt realisierter Ist-Werte!). Realisierte `cbpf`-Daten haben oft mehrere Stunden Publikationsverzug.
+                </p>
+              </div>
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                <div class="font-mono text-amber-400 font-bold mb-1">2. Purged Embargo (≥ 168 h)</div>
+                <p class="text-slate-300">
+                  Zwischen dem Ende des Trainingsfensters und dem Beginn des Testfensters muss eine Sperrzone (Purge Gap) von mindestens der Prognosehorizontlänge ($168\text{ h} = 672\text{ QH}$) liegen, damit keine überlappenden 7-Tage-Zielvariablen oder gleitenden Mittelwerte in das Testfenster leaken.
+                </p>
+              </div>
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                <div class="font-mono text-emerald-400 font-bold mb-1">3. Kausaler SOC-Warmstart</div>
+                <p class="text-slate-300">
+                  Der Anfangszustand $\text{SOC}(t_0)$ darf nicht aus der Zukunft optimiert werden, sondern wird kausal aus der vorwärtsgerichteten Simulation bis $t_0$ übergeben. Am Horizontende $t_0 + 672$ verhindert eine Endwertbedingung ($\text{SOC}_{672} \ge \text{SOC}_0$ oder Schattenpreis-Bewertung) künstliches Leerfahren des Speichers am 7. Tag.
+                </p>
+              </div>
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                <div class="font-mono text-purple-400 font-bold mb-1">4. Orthogonale Ablationsleiter</div>
+                <p class="text-slate-300">
+                  Stufenweise Prüfung gegen saisonale Naive-Baseline ($p_{t-672}$):<br/>
+                  • <strong>M0:</strong> Ausgangsmodell (Buggy)<br/>
+                  • <strong>M1:</strong> M0 + Fix $\Delta t = 0{,}25\text{ h}$ &amp; ex-KKW<br/>
+                  • <strong>M2:</strong> M1 + Exogene Nachbar-Spreads statt 15-GW-Block<br/>
+                  • <strong>M3:</strong> M2 + Rollierende 24h-BESS-Ko-Optimierung<br/>
+                  Signifikanztest via <strong>Diebold-Mariano-Test</strong> mit HAC-Standardfehlern.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUESTION 6 -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-sky-300">
+              Frage 6: Welche minimalen Verbesserungen (Minimum Viable Fixes) sind vor einer komplexen Optimierung zwingend sinnvoll?
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Priorisierte Engineering-Roadmap]</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300">
+            Bevor eine rechenintensive mehrzonale Co-Optimierung implementiert wird, müssen sechs chirurgische Korrekturen mit minimalem Code-Aufwand und maximalem Fehlerabbau durchgeführt werden:
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-slate-200">
+              <strong class="text-emerald-300 font-mono block mb-1">Schritt 1 (Sofort-Fix, 1 Codezeile):</strong>
+              Multiplikation aller Leistungsgrößen im SOC-Update mit $\Delta t = 0{,}25\text{ h}$ sowie Hinzufügen eines automatisierten Unit-Tests auf Energieerhaltung ($\left|\Delta \text{SOC} - (\eta_{\text{chg}} E_{\text{chg}} - \eta_{\text{dis}}^{-1} E_{\text{dis}})\right| < 10^{-6}$).
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-slate-200">
+              <strong class="text-emerald-300 font-mono block mb-1">Schritt 2 (Merit-Order-Hygiene):</strong>
+              Deaktivierung des inländischen Kernkraftblocks für alle Zeitstempel nach dem 15.04.2023 sowie dynamische Indexierung der Kohle- und Gas-Grenzkosten an Wochen-Durchschnittswerte von TTF-Gas und EUA-CO₂.
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-slate-200">
+              <strong class="text-emerald-300 font-mono block mb-1">Schritt 3 (Ersatz des 15-GW-Blocks):</strong>
+              Ablösung des statischen $15\text{ GW}$-Importblocks durch einen einfachen exogenen 2-Cluster-Netto-Austauschschätzer auf Basis der prognostizierten Residuallast-Differenz zwischen DE und den Nachbarzonen ($\Delta \hat{R}^{\text{exo}}_{\text{DE}-\text{Nachbarn}}$), begrenzt durch NTC.
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-slate-200">
+              <strong class="text-emerald-300 font-mono block mb-1">Schritt 4 (Wirkungsgrad-Schranke im BESS):</strong>
+              Ergänzung der Speicherheuristik um eine strikte ökonomische Mindest-Spread-Bedingung ($\hat{p}_{\text{Entladen}} \cdot \eta_{\text{RT}} - \hat{p}_{\text{Laden}} > c_{\text{deg}}$), damit keine unrentablen und CO₂-steigernden Scheinzyklen gefahren werden.
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-slate-200">
+              <strong class="text-emerald-300 font-mono block mb-1">Schritt 5 (Richtungsgetrennte CO₂-Importe):</strong>
+              Abschaffung der nationalen Vorab-Saldierung von `cbpf`; getrennte Gewichtung der Brutto-Importe zumindest nach zwei Nachbarclustern (CO₂-arm: FR/CH/NO/SE/DK vs. Fossil-geprägt: PL/CZ/NL).
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-slate-200">
+              <strong class="text-emerald-300 font-mono block mb-1">Schritt 6 (Trennung AEF vs. MEF):</strong>
+              Ausweisung des <em>Marginalen Emissionsfaktors (MEF)</em> des preissetzenden Merit-Order-Blocks neben dem durchschnittlichen Verbrauchs-Emissionsfaktor (AEF), um Scheineinsparungen von Speichern sofort sichtbar zu machen.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION B: FORMAL MODELING AND VALIDATION CONTRACT
+         ===================================================================== -->
+    <section id="sec-part-b" class="scroll-mt-20 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">TEIL B</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">
+            Formeller Modellierungs- und Validierungsvertrag (Systemgrenzen &amp; Invarianten)
+          </h2>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">
+          Verbindliche Spezifikation für Entwicklung, Code-Review und produktive Freigabe des 672-Punkte-Prognosesystems.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
+
+        <!-- Contract Pillar 1: Hard Mathematical Invariants -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-emerald-300 text-base">1. Harte Physikalische Invarianten (Laufzeit-Assertions)</h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-phys">[Physikalisch / Formal]</span>
+          </div>
+          <p class="text-xs text-slate-400">Jeder Prognoselauf muss bei Verletzung einer der folgenden fünf Bedingungen mit einem harten Laufzeitfehler abgebrochen werden:</p>
+          <ul class="space-y-2 font-mono text-xs text-slate-200">
+            <li class="p-2 rounded bg-slate-900 border border-slate-800">
+              <strong>I-1 (Zeitschritt &amp; Horizont):</strong> Δt === 0.25 h, T === 672, Zeitzone === UTC (ohne DST-Sprünge).
+            </li>
+            <li class="p-2 rounded bg-slate-900 border border-slate-800">
+              <strong>I-2 (SOC-Erhaltungssatz):</strong> ∀t: |E(t) - E(t-1) - 0.25 · (η_chg · P_chg(t) - P_dis(t)/η_dis)| &lt; 1e-6 GWh.
+            </li>
+            <li class="p-2 rounded bg-slate-900 border border-slate-800">
+              <strong>I-3 (Leistungs- &amp; Energiegrenzen):</strong> ∀t: 0 ≤ E(t) ≤ E_max; 0 ≤ P_chg(t) ≤ P_max; 0 ≤ P_dis(t) ≤ P_max; P_chg(t) · P_dis(t) === 0.
+            </li>
+            <li class="p-2 rounded bg-slate-900 border border-slate-800">
+              <strong>I-4 (Grenzfluss-Exklusivität):</strong> Wenn dynamischer Netto-Import in R_eff(t) aktiv ist, muss Kapazität(Synthetischer_15GW_Block) === 0 MW sein.
+            </li>
+            <li class="p-2 rounded bg-slate-900 border border-slate-800">
+              <strong>I-5 (CO₂-Nichtnegativität &amp; Import-Trennung):</strong> Brutto-Import und Brutto-Export werden vor der Emissionsgewichtung niemals gegeneinander aufgerechnet.
+            </li>
+          </ul>
+        </div>
+
+        <!-- Contract Pillar 2: Explicit Out-of-Scope Boundaries -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-amber-300 text-base">2. Explizite Modellgrenzen (Was das Modell NICHT aussagen darf)</h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-model">[Systemgrenzen]</span>
+          </div>
+          <ul class="space-y-2.5 text-xs text-slate-300 list-disc pl-4">
+            <li><strong>Kein lokales Netzengpass-Curtailment (Redispatch 2.0):</strong> Da das Modell die Gebotszone DE-LU als Einzelknoten (Zonal Copperplate) abbildet, darf aus $R_t < 0$ niemals auf reale Abregelungsmengen einzelner Windparks geschlossen werden. Es wird ausschließlich ein <em>bilanzielles Überschusspotenzial</em> ausgewiesen.</li>
+            <li><strong>Keine Intraday-Orderbuch- oder Regelleistungs-Telemetrie:</strong> Die Speicherszenarien repräsentieren einen idealisierten systemweiten Flexibilitäts-Pool unter Modellannahmen, keine gemessene BESS-Telemetrie und keine Cross-Market-Erlösoptimierung über FCR/aFRR/Intraday-Continuous.</li>
+            <li><strong>Kein zertifizierter Grünstrom-Nachweis:</strong> Die berechneten CO₂-Werte sind modellbasierte Bilanz- und Grenzemissionsschätzungen auf Basis typisierter Carrier-Faktoren ohne rechtliche Validität für Scope-2-Nachweise oder EU-Taxonomie-Berichte.</li>
+            <li><strong>Horizont-Degradation ab Tag 3–7:</strong> Aufgrund der physikalischen Vorhersagegrenze synoptischer Windfronten sind Viertelstundenwerte für Tag 4 bis 7 als probabilistische Szenariobänder und nicht als deterministische Punktprognosen zu interpretieren.</li>
+          </ul>
+        </div>
+
+        <!-- Contract Pillar 3: Evaluation Metrics & Acceptance Criteria -->
+        <div class="lg:col-span-2 bg-slate-950/80 border border-slate-800 rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sky-300 text-base">3. Abnahmekriterien &amp; Pflicht-Metriken im Walk-Forward-Backtest</h3>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-emp">[Validierungs-Gate]</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+              <div class="font-bold text-white mb-1">Preis-Genauigkeit (Punkt &amp; Tail)</div>
+              <p class="text-slate-400">MAE &amp; RMSE (€/MWh) getrennt nach Horizont (Tag 1, Tag 2, Tag 3–7) sowie Pinball Loss (Quantile 10%, 50%, 90%) und Brier-Score / F1-Score für das Klassifikationsereignis $p_t < 0\text{ €/MWh}$.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+              <div class="font-bold text-white mb-1">Spread- &amp; Rampen-Treue</div>
+              <p class="text-slate-400">Fehler des täglichen Top-2-Stunden-Spreads ($\text{TB2} = \bar{p}_{\text{2 max}} - \bar{p}_{\text{2 min}}$), da dieser Spread die reale Wirtschaftlichkeit eines 2h-Batteriespeichers determiniert.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+              <div class="font-bold text-white mb-1">Physikalische Plausibilitäts-KPIs</div>
+              <p class="text-slate-400">SOC-Klemm-Rate (Clipping-Anteil der 672 Punkte bei $\text{SOC}=0$ oder $E_{\max}$), Anzahl äquivalenter Vollzyklen pro Woche ($\le 14$) und Energiebilanz-Residuum ($\equiv 0\text{ GWh}$).</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+              <div class="font-bold text-white mb-1">CO₂-Sensitivitätsspanne</div>
+              <p class="text-slate-400">Pflichtausweis der Differenz zwischen Verbrauchs-AEF (inkl. Richtungs-Importen) und Marginalem Emissionsfaktor (MEF) inklusive Unsicherheitsband ($\pm 15\%$ auf Auslands-Carrierfaktoren).</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION D: VERIFIED SOURCES WITH URLS & OPEN EVIDENCE QUESTIONS
+         ===================================================================== -->
+    <section id="sec-part-d" class="scroll-mt-20 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40">TEIL D</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">
+            Verifizierte Primärquellen mit URLs &amp; Offene Evidenzfragen
+          </h2>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">
+          Alle aufgeführten Institutionen und Plattformen sind öffentlich dokumentierte Referenzquellen der europäischen Strommarktforschung.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Verified Sources List -->
+        <div class="space-y-3">
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <span>1. Primärdatenquellen &amp; Methodische Referenzen</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-emp">[Empirische Evidenz]</span>
+          </h3>
+          <ul class="space-y-2.5 text-xs text-slate-300">
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">Bundesnetzagentur | SMARD.de (Strommarktdaten Deutschland)</strong>
+              Amtliche Informationsplattform für realisierte Erzeugung, Netzlast, kommerziellen Außenhandel, Day-Ahead-Preise sowie Dokumentation des deutschen Kernkraft-Ausstiegs (seit 15.04.2023) und negativer Preisstunden.<br/>
+              <a href="https://www.smard.de" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://www.smard.de</a>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">Fraunhofer ISE | Energy-Charts.info</strong>
+              Öffentliche Aufbereitung der Nettostromerzeugung, Last, Day-Ahead-Börsenpreise und physischen Grenzflüsse (`cbpf` Endpunkt) unter CC BY 4.0 Lizenz.<br/>
+              <a href="https://energy-charts.info" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://energy-charts.info</a> · API-Dokumentation: <a href="https://api.energy-charts.info" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://api.energy-charts.info</a>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">ENTSO-E Transparency Platform</strong>
+              Zentrale gesetzliche Primärdatenquelle (VO (EU) Nr. 543/2013) für europäische Last-, Erzeugungs-, Übertragungs-, Engpass- und Kraftwerksausfalldaten (REMIT UMM) in 15-Minuten- und Stundenauflösung.<br/>
+              <a href="https://transparency.entsoe.eu" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://transparency.entsoe.eu</a>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">JAO S.A. (Joint Allocation Office) — Core Flow-Based Market Coupling</strong>
+              Offizielle Publikationsplattform der Übertragungsnetzbetreiber für Core Day-Ahead Flow-Based Market Coupling Parameter (CNEC, RAM, PTDF, Min/Max Net Positions).<br/>
+              <a href="https://www.jao.eu/core-fb-da-mc" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://www.jao.eu/core-fb-da-mc</a>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">RWTH Aachen (ISEA / PGS) — Battery Charts &amp; Marktstammdatenregister</strong>
+              Wissenschaftliche Aufbereitung der in Deutschland installierten Heim-, Gewerbe- und Großspeicher sowie des ISEA Battery Revenue Index auf Basis des MaStR der Bundesnetzagentur.<br/>
+              <a href="https://battery-charts.de" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://battery-charts.de</a> · MaStR: <a href="https://www.marktstammdatenregister.de" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://www.marktstammdatenregister.de</a>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">Umweltbundesamt (UBA) — Spezifische CO₂-Emissionsfaktoren des deutschen Strommix</strong>
+              Amtliche Methodik und Jahreszeitreihen zur Berechnung der direkten Verbrennungsemissionen sowie der Inlands- und Verbrauchsbilanz im deutschen Stromsektor.<br/>
+              <a href="https://www.umweltbundesamt.de/themen/co2-emissionen-pro-kilowattstunde-strom-2025-nur" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://www.umweltbundesamt.de/themen/co2-emissionen-pro-kilowattstunde-strom-2025-nur</a>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <strong class="text-sky-300 block">Deutsche Übertragungsnetzbetreiber — Netztransparenz &amp; Regelleistung</strong>
+              Veröffentlichung von Redispatch-/Einspeisemanagement-Volumina sowie FCR/aFRR-Auktionsergebnissen.<br/>
+              <a href="https://www.netztransparenz.de" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://www.netztransparenz.de</a> · <a href="https://www.regelleistung.net" target="_blank" rel="noopener noreferrer" class="font-mono text-sky-400 hover:underline break-all">https://www.regelleistung.net</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Open Evidence Questions -->
+        <div class="space-y-3">
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <span>2. Offene Evidenzfragen &amp; Empirische Forschungslücken</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono badge-spec">[Offene Evidenz / Spekulation]</span>
+          </h3>
+          <div class="space-y-3 text-xs text-slate-300">
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-purple-500/30 space-y-1">
+              <div class="font-bold text-purple-300">E-1: Reale Aggregat-Fahrweise deutscher Heimspeicher (&gt; 15 GWh installiert)</div>
+              <p>
+                Es existiert keine öffentliche Echtzeit-Telemetrie darüber, wie die über 1,5 Millionen dezentralen PV-Heimspeicher in Deutschland aggregiert auf Börsenpreise reagieren. Die meisten Anlagen laden ungesteuert am frühen Vormittag (Eigenverbrauchsmaximierung) und sind bereits um 11:00 Uhr voll, bevor die eigentliche PV-Mittagsspitze und negative Börsenpreise auftreten <span class="font-mono text-purple-300">[Spekulation bei Annahme voller Marktdienlichkeit]</span>.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-purple-500/30 space-y-1">
+              <div class="font-bold text-purple-300">E-2: Zeitvariable Aufteilung von Großspeichern zwischen FCR, aFRR und Spot-Arbitrage</div>
+              <p>
+                Batteriegroßspeicher schichten ihre Leistung dynamisch zwischen Regelleistungsmärkten (FCR/aFRR) und Day-Ahead-/Intraday-Arbitrage um (Multi-Market-Stacking). Welcher exakte Prozentsatz der registrierten MaStR-Großspeicherleistung in einer konkreten Viertelstunde dem Day-Ahead-Marktpreis folgt, ist ohne proprietäre Vermarkterdaten nicht direkt beobachtbar.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-purple-500/30 space-y-1">
+              <div class="font-bold text-purple-300">E-3: Nichtbeobachtbarkeit von Transit-Loop-Flows vs. bilateralem Herkunftsmix</div>
+              <p>
+                Selbst bei Anwendung einer linearen Flow-Tracing-Matrix auf `cbpf`-Daten unterstellt das Verfahren vollständige Durchmischung an jedem Länderknoten (Proportional Sharing Principle). Ob ein physischer Grenzfluss von den Niederlanden nach Deutschland aus einem grenznahen Gaskraftwerk oder einem durchgeleiteten Offshore-Windpark stammt, ist physikalisch nicht eindeutig zuordenbar (Konventionsannahme, keine physikalische Messung).
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-purple-500/30 space-y-1">
+              <div class="font-bold text-purple-300">E-4: KWK-Wärmebindung &amp; individuelle Kraftwerks-Must-Run-Schwellen</div>
+              <p>
+                Die exakte negative Preisschwelle, bei der einzelne Braunkohle- oder KWK-Steinkohle-/Gasblöcke ihre Erzeugung drosseln, hängt von bilateralen Fernwärmelieferpflichten und proprietären Hedging-Positionen ab und variiert stark mit der Außentemperatur.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-800/80 bg-slate-950 py-5 mt-8">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>
+        Strompreis- &amp; CO₂-Prognosemodell · Wissenschaftlicher Simulator &amp; Modell-Audit (672 Viertelstunden, UTC)
+      </div>
+      <div class="font-mono">
+        Synthetische Daten · Keine externen API-Abhängigkeiten · Alle Gleichungen im Browser berechnet
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       SIMULATION & VISUALIZATION ENGINE (100% SELF-CONTAINED JAVASCRIPT)
+       ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------------------------------------------------------
+      // 1. CONSTANTS & CONFIGURATION
+      // -------------------------------------------------------------------
+      const N_POINTS = 672; // 7 days * 96 quarter-hours
+      const DT_CORRECT = 0.25; // hours per 15-minute step
+      const DT_BUGGY = 1.00;   // defective 1.0 h assumption in baseline model
+      const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+      // Specific emission factors (g CO2 / kWh_el) - [Modellannahme based on UBA typical values]
+      const EMISSION_FACTORS = {
+        renewables: 0,
+        nuclear: 0,        // direct combustion emission = 0 g/kWh
+        lignite: 1080,     // Braunkohle
+        hardCoal: 830,     // Steinkohle
+        ccgtGas: 390,      // GuD-Erdgas
+        ocgtPeaker: 560,   // Gasturbine / Spitzenlast
+        importLowCarbon: 48,   // Cluster FR/CH/NO/SE/DK (Kernkraft + Wasser + Wind)
+        importFossil: 540,     // Cluster PL/CZ/NL (Kohle + Gas + EE)
+        importStaticAvg: 295   // Pauschaler Schätzwert im Ausgangsmodell
+      };
+
+      // Application State
+      const state = {
+        seed: 42,
+        dtMode: 'correct',        // 'correct' (0.25h) | 'buggy' (1.0h)
+        tradeMode: 'dynamic',     // 'dynamic' | 'static15' | 'doublecount'
+        nuclearMode: 'ex_nuclear',// 'ex_nuclear' | 'legacy_nuclear'
+        dispatchMode: 'coopt',    // 'coopt' | 'heuristic' | 'none'
+        pMax: 12.0,               // GW
+        eMax: 28.0,               // GWh
+        etaRT: 0.86,              // 0.70 - 0.95
+        ntc: 15.0,                // GW
+        hoverIndex: 144,          // Default inspected timestamp: Tuesday 12:00 UTC
+        baseData: null,
+        simResult: null
+      };
+
+      // Deterministic PRNG (Mulberry32) for reproducible synthetic weather seeds
+      function createPRNG(seed) {
+        let a = seed >>> 0;
+        return function () {
+          let t = (a += 0x6D2B79F5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // -------------------------------------------------------------------
+      // 2. SYNTHETIC 672-POINT DATASET GENERATOR (UTC)
+      // -------------------------------------------------------------------
+      function generateSyntheticWeek(seed) {
+        const rand = createPRNG(seed);
+        const timestamps = [];
+        const load = new Float64Array(N_POINTS);
+        const solar = new Float64Array(N_POINTS);
+        const wind = new Float64Array(N_POINTS);
+        const biomass = new Float64Array(N_POINTS);
+        const hydro = new Float64Array(N_POINTS);
+        const resExo = new Float64Array(N_POINTS);
+
+        // Neighbor exogenous price levels & flow potentials
+        const neighborLowCarbonPrice = new Float64Array(N_POINTS); // FR/CH/NO/DK
+        const neighborFossilPrice = new Float64Array(N_POINTS);    // PL/CZ/NL
+        const cbpfLowCarbonHist = new Float64Array(N_POINTS);      // historical physical flow cluster 1 (+ = import to DE)
+        const cbpfFossilHist = new Float64Array(N_POINTS);         // historical physical flow cluster 2 (+ = import to DE)
+        const cbpfTotalHist = new Float64Array(N_POINTS);
+
+        // Daily cloud cover / solar scaling for 7 days (include sunny peaks & cloudy day)
+        const dailySolarScale = [0.92, 1.04, 0.85, 0.42, 0.96, 1.08, 0.88].map(
+          v => v * (0.92 + 0.16 * rand())
+        );
+
+        // Multi-day synoptic wind wave parameters
+        const phase1 = rand() * Math.PI * 2;
+        const phase2 = rand() * Math.PI * 2;
+        let windSmoothNoise = 0;
+
+        for (let i = 0; i < N_POINTS; i++) {
+          const dayIdx = Math.floor(i / 96);
+          const qhInDay = i % 96;
+          const hourUTC = qhInDay * 0.25; // 0.00 to 23.75 UTC
+          const isWeekend = dayIdx >= 5;
+
+          const hh = String(Math.floor(hourUTC)).padStart(2, '0');
+          const mm = String((qhInDay % 4) * 15).padStart(2, '0');
+          timestamps.push({
+            index: i,
+            dayIdx,
+            dayName: DAY_NAMES[dayIdx],
+            hourUTC,
+            label: `Tag ${dayIdx + 1} (${DAY_NAMES[dayIdx]}) ${hh}:${mm} UTC`,
+            shortLabel: `${DAY_NAMES[dayIdx]} ${hh}:${mm}`
+          });
+
+          // 1. German Load Profile (GW): Night trough ~44 GW, Morning & Evening peaks ~68-73 GW (lower on weekend)
+          const morningPeak = 11.5 * Math.exp(-Math.pow((hourUTC - 7.5) / 2.6, 2));
+          const middayPlateau = 9.0 * Math.exp(-Math.pow((hourUTC - 12.5) / 4.2, 2));
+          const eveningPeak = 13.5 * Math.exp(-Math.pow((hourUTC - 18.2) / 2.8, 2));
+          const diurnalBase = 45.5 + morningPeak + middayPlateau + eveningPeak;
+          const weekendFactor = isWeekend ? (dayIdx === 6 ? 0.80 : 0.85) : 1.0;
+          load[i] = diurnalBase * weekendFactor + (rand() - 0.5) * 0.9;
+
+          // 2. Solar PV Profile (GW): Peaks around 11:30 UTC (13:30 CEST / 12:30 CET)
+          if (hourUTC >= 4.75 && hourUTC <= 18.75) {
+            const x = (hourUTC - 11.75) / 3.4;
+            const bell = Math.exp(-x * x * 1.35);
+            const highFreqCloud = 0.94 + 0.12 * Math.sin(i * 0.45 + phase1);
+            solar[i] = Math.max(0, 47.5 * dailySolarScale[dayIdx] * bell * highFreqCloud);
+          } else {
+            solar[i] = 0;
+          }
+
+          // 3. Wind Profile (GW): Synoptic fronts (strong on Days 1-2 and Day 6, Dunkelflaute trough on Day 4)
+          windSmoothNoise = 0.88 * windSmoothNoise + (rand() - 0.5) * 1.8;
+          const synopticWave =
+            21.0 +
+            14.5 * Math.cos((2 * Math.PI * (i - 70)) / 420) +
+            7.5 * Math.sin((2 * Math.PI * i) / 190 + phase2);
+          // Dunkelflaute dip around Day 4 (indices 288..384)
+          const dunkelflauteDip = -11.0 * Math.exp(-Math.pow((i - 340) / 55, 2));
+          // Weekend wind + solar surge around Day 6 (indices 480..576) to demonstrate negative residual & negative prices
+          const weekendSurge = 11.5 * Math.exp(-Math.pow((i - 525) / 48, 2));
+          wind[i] = Math.max(2.5, Math.min(48.0, synopticWave + dunkelflauteDip + weekendSurge + windSmoothNoise));
+
+          // 4. Biomass & Run-of-River Hydro (GW)
+          biomass[i] = 4.4 + 0.25 * Math.sin((2 * Math.PI * hourUTC) / 24);
+          hydro[i] = 2.3 + 0.15 * Math.cos((2 * Math.PI * i) / 300);
+
+          // 5. Exogenous Residual Load (GW)
+          resExo[i] = load[i] - wind[i] - solar[i] - biomass[i] - hydro[i];
+
+          // 6. Neighbor Cluster Prices & Historical Physical Cross-Border Flows (cbpf)
+          // Low-carbon cluster (FR/CH/NO/DK): nuclear/hydro baseline ~55-78 €/MWh, dips when solar/wind high
+          neighborLowCarbonPrice[i] =
+            62.0 +
+            0.55 * (load[i] - 54.0) -
+            0.42 * solar[i] -
+            0.35 * wind[i] +
+            6.0 * Math.sin((2 * Math.PI * hourUTC) / 24);
+
+          // Fossil-weighted cluster (PL/CZ/NL): coal/gas baseline ~85-115 €/MWh
+          neighborFossilPrice[i] =
+            92.0 +
+            0.70 * (load[i] - 54.0) -
+            0.28 * solar[i] -
+            0.25 * wind[i] +
+            8.0 * Math.sin((2 * Math.PI * (hourUTC - 2)) / 24);
+
+          // Historical physical flows (cbpf) in GW (+ = Import to DE, - = Export from DE)
+          // When DE residual load is high, DE imports strongly from FR/NO/CH and moderately from NL/CZ
+          // When DE residual load is negative/low, DE exports to both clusters
+          const rawFlowLowC = 0.24 * (resExo[i] - 8.0) + 2.2 * Math.sin(i * 0.06);
+          const rawFlowFossil = 0.14 * (resExo[i] - 18.0) - 1.4 * Math.cos(i * 0.05);
+          cbpfLowCarbonHist[i] = Math.max(-10.0, Math.min(11.0, rawFlowLowC));
+          cbpfFossilHist[i] = Math.max(-8.0, Math.min(8.0, rawFlowFossil));
+          cbpfTotalHist[i] = cbpfLowCarbonHist[i] + cbpfFossilHist[i];
+        }
+
+        return {
+          timestamps,
+          load,
+          solar,
+          wind,
+          biomass,
+          hydro,
+          resExo,
+          neighborLowCarbonPrice,
+          neighborFossilPrice,
+          cbpfLowCarbonHist,
+          cbpfFossilHist,
+          cbpfTotalHist
+        };
+      }
+
+      // -------------------------------------------------------------------
+      // 3. MERIT-ORDER & MARGINAL EMISSION FACTOR ENGINE
+      // -------------------------------------------------------------------
+      /**
+       * Evaluates the German Merit-Order supply stack for a given residual thermal demand (GW).
+       * Returns clearing price (€/MWh), marginal carrier label, marginal emission factor (g/kWh),
+       * and block-level generation breakdown for domestic production CO2 accounting.
+       */
+      function evaluateMeritOrder(thermalDemandGW, options) {
+        const { includeStatic15GW, includeLegacyNuclear } = options;
+
+        // Supply blocks ordered by short-run marginal cost (SRMC)
+        // Note: Renewables & Biomass/Hydro are already subtracted in Residual Load,
+        // except inflexible Must-Run / CHP minimum generation which sits at negative prices.
+        const blocks = [
+          {
+            id: 'must_run',
+            name: 'KWK-Must-Run & unflex. Sockel',
+            capGW: 7.0,
+            priceStart: -45.0,
+            priceEnd: 5.0,
+            ef: 480,
+            color: '#38bdf8'
+          }
+        ];
+
+        // Optional defective legacy German nuclear block (0 GW since 04/2023 in reality)
+        if (includeLegacyNuclear) {
+          blocks.push({
+            id: 'de_nuclear',
+            name: 'DE-Kernkraft (Historisches Relikt)',
+            capGW: 4.0,
+            priceStart: 12.0,
+            priceEnd: 18.0,
+            ef: EMISSION_FACTORS.nuclear,
+            color: '#f43f5e'
+          });
+        }
+
+        // Optional static 15 GW import block from the baseline model
+        if (includeStatic15GW) {
+          blocks.push({
+            id: 'static_import',
+            name: 'Synthetischer 15-GW-Importblock',
+            capGW: 15.0,
+            priceStart: 38.0,
+            priceEnd: 68.0,
+            ef: EMISSION_FACTORS.importStaticAvg,
+            color: '#a855f7'
+          });
+        }
+
+        // Domestic fossil stack
+        blocks.push(
+          {
+            id: 'lignite',
+            name: 'Braunkohle',
+            capGW: 14.5,
+            priceStart: 58.0,
+            priceEnd: 82.0,
+            ef: EMISSION_FACTORS.lignite,
+            color: '#d97706'
+          },
+          {
+            id: 'hard_coal',
+            name: 'Steinkohle',
+            capGW: 11.0,
+            priceStart: 83.0,
+            priceEnd: 106.0,
+            ef: EMISSION_FACTORS.hardCoal,
+            color: '#64748b'
+          },
+          {
+            id: 'ccgt_gas',
+            name: 'Erdgas GuD (CCGT)',
+            capGW: 16.0,
+            priceStart: 107.0,
+            priceEnd: 142.0,
+            ef: EMISSION_FACTORS.ccgtGas,
+            color: '#f59e0b'
+          },
+          {
+            id: 'ocgt_peaker',
+            name: 'Gasturbinen / Spitzenlast (OCGT)',
+            capGW: 12.0,
+            priceStart: 145.0,
+            priceEnd: 260.0,
+            ef: EMISSION_FACTORS.ocgtPeaker,
+            color: '#ef4444'
+          }
+        );
+
+        // Case 1: Negative residual thermal demand (Surplus regime)
+        if (thermalDemandGW <= 0) {
+          // Price drops below zero proportional to surplus depth
+          const surplusGW = -thermalDemandGW;
+          const negPrice = Math.max(-75.0, -4.0 - surplusGW * 2.35);
+          // Even at negative residual load, minimum KWK must-run (e.g. 3.5 GW) stays online
+          return {
+            price: negPrice,
+            marginalName: surplusGW > 4.0 ? 'EE-Überschuss / Abregelung' : 'KWK-Must-Run (Negativpreis)',
+            mef: surplusGW > 3.0 ? 0 : 220,
+            domesticFossilEmissionsTonsPerHour: 3.2 * 1000 * 480 * 1e-3, // t CO2 / h from inflexible must-run
+            domesticThermalGenGW: 3.2,
+            blocks
+          };
+        }
+
+        // Case 2: Positive residual thermal demand -> walk along Merit Order blocks
+        let cumGW = 0;
+        let clearingPrice = 260.0;
+        let marginalName = 'Spitzenlast / Knappheit';
+        let mef = EMISSION_FACTORS.ocgtPeaker;
+        let domesticFossilEmissionsTonsPerHour = 0;
+        let domesticThermalGenGW = 0;
+
+        for (let b = 0; b < blocks.length; b++) {
+          const blk = blocks[b];
+          const nextCum = cumGW + blk.capGW;
+
+          if (thermalDemandGW > cumGW) {
+            const dispatchedGW = Math.min(blk.capGW, thermalDemandGW - cumGW);
+            const frac = dispatchedGW / blk.capGW;
+
+            // Only count domestic blocks in domestic production emissions (exclude static_import)
+            if (blk.id !== 'static_import') {
+              domesticThermalGenGW += dispatchedGW;
+              domesticFossilEmissionsTonsPerHour += dispatchedGW * blk.ef; // GW * (g/kWh) = t CO2 / h
+            }
+
+            if (thermalDemandGW <= nextCum) {
+              clearingPrice = blk.priceStart + frac * (blk.priceEnd - blk.priceStart);
+              marginalName = blk.name;
+              mef = blk.ef;
+            }
+          }
+          cumGW = nextCum;
+        }
+
+        // Scarcity spike if demand exceeds total stack
+        if (thermalDemandGW > cumGW) {
+          const excess = thermalDemandGW - cumGW;
+          clearingPrice = 260.0 + excess * 35.0;
+          marginalName = 'Knappheits-Spitze (Peaker)';
+          mef = EMISSION_FACTORS.ocgtPeaker;
+        }
+
+        return {
+          price: clearingPrice,
+          marginalName,
+          mef,
+          domesticFossilEmissionsTonsPerHour,
+          domesticThermalGenGW,
+          blocks
+        };
+      }
+
+      // -------------------------------------------------------------------
+      // 4. FULL SIMULATION ENGINE (TRADE + STORAGE + SOC BUG + CO2)
+      // -------------------------------------------------------------------
+      function runSimulation() {
+        const d = state.baseData;
+        const pMax = state.pMax;
+        const eMax = state.eMax;
+        const etaRT = state.etaRT;
+        const etaChg = Math.sqrt(etaRT);
+        const etaDis = Math.sqrt(etaRT);
+        const ntc = state.ntc;
+        const includeLegacyNuclear = state.nuclearMode === 'legacy_nuclear';
+        const includeStatic15GW = state.tradeMode === 'static15' || state.tradeMode === 'doublecount';
+
+        // Step A: Determine Cross-Border Flows & Pre-Storage Residual Load
+        const flowLowC = new Float64Array(N_POINTS);
+        const flowFossil = new Float64Array(N_POINTS);
+        const netImport = new Float64Array(N_POINTS);
+        const resAfterTrade = new Float64Array(N_POINTS);
+        const priceExogenous = new Float64Array(N_POINTS);
+        const mefExogenous = new Float64Array(N_POINTS);
+
+        for (let i = 0; i < N_POINTS; i++) {
+          // Evaluate baseline domestic price without dynamic trade to compute zonal price spreads
+          const autarkyMO = evaluateMeritOrder(d.resExo[i], {
+            includeStatic15GW: false,
+            includeLegacyNuclear
+          });
+
+          if (state.tradeMode === 'dynamic') {
+            // Endogenous zonal coupling based on price spread between DE and neighbor clusters
+            const spreadLowC = autarkyMO.price - d.neighborLowCarbonPrice[i];
+            const spreadFossil = autarkyMO.price - d.neighborFossilPrice[i];
+
+            const maxLowC = ntc * 0.62;
+            const maxFossil = ntc * 0.38;
+
+            flowLowC[i] = Math.max(-maxLowC, Math.min(maxLowC, spreadLowC * 0.22));
+            flowFossil[i] = Math.max(-maxFossil, Math.min(maxFossil, spreadFossil * 0.16));
+            netImport[i] = Math.max(-ntc, Math.min(ntc, flowLowC[i] + flowFossil[i]));
+            resAfterTrade[i] = d.resExo[i] - netImport[i];
+          } else if (state.tradeMode === 'static15') {
+            // Baseline Model: 15 GW block sits in Merit Order; cbpf is ONLY used in CO2 balance, NOT in residual load
+            flowLowC[i] = d.cbpfLowCarbonHist[i];
+            flowFossil[i] = d.cbpfFossilHist[i];
+            netImport[i] = Math.max(-ntc, Math.min(ntc, d.cbpfTotalHist[i]));
+            resAfterTrade[i] = d.resExo[i]; // Not subtracted from residual load!
+          } else if (state.tradeMode === 'doublecount') {
+            // Pathological Double Counting: 15 GW block in Merit Order AND cbpf subtracted from residual load
+            flowLowC[i] = d.cbpfLowCarbonHist[i];
+            flowFossil[i] = d.cbpfFossilHist[i];
+            netImport[i] = Math.max(-ntc, Math.min(ntc, d.cbpfTotalHist[i]));
+            resAfterTrade[i] = d.resExo[i] - netImport[i];
+          }
+
+          const preBessMO = evaluateMeritOrder(resAfterTrade[i], {
+            includeStatic15GW,
+            includeLegacyNuclear
+          });
+          priceExogenous[i] = preBessMO.price;
+          mefExogenous[i] = preBessMO.mef;
+        }
+
+        // Step B: Desired Storage Dispatch Signal (before SOC clipping)
+        // We compute desired charging/discharging power and then integrate it under BOTH
+        // dt = 0.25h (physically valid) and dt = 1.00h (baseline model bug) so both can be compared!
+        const desiredPower = new Float64Array(N_POINTS); // + = discharge (GW), - = charge (GW)
+
+        if (state.dispatchMode !== 'none' && pMax > 0 && eMax > 0) {
+          for (let day = 0; day < 7; day++) {
+            const startIdx = day * 96;
+            const endIdx = startIdx + 96;
+
+            if (state.dispatchMode === 'heuristic') {
+              // Naive residual load threshold smoothing (ignores efficiency hurdle & marginal CO2)
+              let sumR = 0;
+              for (let i = startIdx; i < endIdx; i++) sumR += resAfterTrade[i];
+              const meanR = sumR / 96;
+
+              for (let i = startIdx; i < endIdx; i++) {
+                const diff = resAfterTrade[i] - meanR;
+                if (diff < -2.5) {
+                  // Charge during low residual load
+                  desiredPower[i] = -Math.min(pMax, (-diff - 2.5) * 0.65);
+                } else if (diff > 2.5) {
+                  // Discharge during high residual load
+                  desiredPower[i] = Math.min(pMax, (diff - 2.5) * 0.65);
+                }
+              }
+            } else if (state.dispatchMode === 'coopt') {
+              // Co-Optimized Arbitrage Dispatch:
+              // Evaluates diurnal price distribution and only dispatches when
+              // p_discharge * eta_RT - p_charge > degradation_hurdle (12 €/MWh)
+              const dayPrices = [];
+              for (let i = startIdx; i < endIdx; i++) dayPrices.push(priceExogenous[i]);
+              dayPrices.sort((a, b) => a - b);
+
+              const q25Price = dayPrices[Math.floor(96 * 0.24)];
+              const q75Price = dayPrices[Math.floor(96 * 0.76)];
+              const degHurdle = 12.0; // €/MWh cycle wear cost
+
+              // Check if daily spread overcomes round-trip efficiency & degradation hurdle
+              const effectiveSpread = q75Price * etaRT - q25Price;
+              if (effectiveSpread > degHurdle) {
+                for (let i = startIdx; i < endIdx; i++) {
+                  const p = priceExogenous[i];
+                  if (p <= q25Price && p * (1 / etaRT) < q75Price - degHurdle) {
+                    const intensity = Math.min(1.0, (q25Price - p + 8.0) / 28.0);
+                    desiredPower[i] = -pMax * Math.max(0.2, intensity);
+                  } else if (p >= q75Price && p * etaRT > q25Price + degHurdle) {
+                    const intensity = Math.min(1.0, (p - q75Price + 8.0) / 28.0);
+                    desiredPower[i] = pMax * Math.max(0.2, intensity);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Helper function to integrate SOC trajectory under a given dt (0.25h vs 1.00h)
+        function simulateSOCTrajectory(dtScale) {
+          const socGWh = new Float64Array(N_POINTS);
+          const socPct = new Float64Array(N_POINTS);
+          const actualPower = new Float64Array(N_POINTS); // + = discharge, - = charge
+          const clippedFlags = new Uint8Array(N_POINTS);  // 1 if clipped at 0% or 100%
+
+          let currentSOC = eMax * 0.50; // Start at 50% SOC
+          let clipCount = 0;
+          let totalChargedMWh = 0;
+          let totalDischargedMWh = 0;
+
+          for (let i = 0; i < N_POINTS; i++) {
+            const reqP = desiredPower[i]; // GW
+            let actP = 0;
+
+            if (reqP < 0) {
+              // Charging (reqP < 0)
+              const chargeGW = -reqP;
+              const maxAddGWh = eMax - currentSOC;
+              // Under dtScale, energy added to SOC is chargeGW * etaChg * dtScale
+              const desiredAddGWh = chargeGW * etaChg * dtScale;
+              if (desiredAddGWh >= maxAddGWh - 1e-6) {
+                const feasibleChargeGW = maxAddGWh / (etaChg * dtScale);
+                actP = -Math.max(0, Math.min(pMax, feasibleChargeGW));
+                currentSOC = eMax;
+                clippedFlags[i] = 1;
+                clipCount++;
+              } else {
+                actP = -chargeGW;
+                currentSOC += desiredAddGWh;
+              }
+              // True physical energy taken from grid in 15 min is (-actP) * 0.25 GWh
+              totalChargedMWh += (-actP) * DT_CORRECT * 1000;
+            } else if (reqP > 0) {
+              // Discharging (reqP > 0)
+              const dischargeGW = reqP;
+              const maxRemoveGWh = currentSOC;
+              const desiredRemoveGWh = (dischargeGW / etaDis) * dtScale;
+              if (desiredRemoveGWh >= maxRemoveGWh - 1e-6) {
+                const feasibleDischargeGW = (maxRemoveGWh * etaDis) / dtScale;
+                actP = Math.max(0, Math.min(pMax, feasibleDischargeGW));
+                currentSOC = 0;
+                clippedFlags[i] = 1;
+                clipCount++;
+              } else {
+                actP = dischargeGW;
+                currentSOC -= desiredRemoveGWh;
+              }
+              totalDischargedMWh += actP * DT_CORRECT * 1000;
+            }
+
+            socGWh[i] = currentSOC;
+            socPct[i] = eMax > 0 ? (currentSOC / eMax) * 100 : 0;
+            actualPower[i] = actP;
+          }
+
+          return {
+            socGWh,
+            socPct,
+            actualPower,
+            clippedFlags,
+            clipRatePct: (clipCount / N_POINTS) * 100,
+            totalChargedGWh: totalChargedMWh / 1000,
+            totalDischargedGWh: totalDischargedMWh / 1000
+          };
+        }
+
+        const trajCorrect = simulateSOCTrajectory(DT_CORRECT);
+        const trajBuggy = simulateSOCTrajectory(DT_BUGGY);
+        const activeTraj = state.dtMode === 'correct' ? trajCorrect : trajBuggy;
+
+        // Step C: Final Residual Load, Curtailment, Prices, and CO2 Balances
+        const resEffective = new Float64Array(N_POINTS);
+        const surplusPotentialGW = new Float64Array(N_POINTS);
+        const curtailmentGW = new Float64Array(N_POINTS);
+        const priceFinal = new Float64Array(N_POINTS);
+        const marginalCarrier = new Array(N_POINTS);
+        const co2ProdIntensity = new Float64Array(N_POINTS);
+        const co2ConsIntensity = new Float64Array(N_POINTS);
+        const co2MEF = new Float64Array(N_POINTS);
+
+        let sumPrice = 0;
+        let minPrice = Infinity;
+        let maxPrice = -Infinity;
+        let negPriceCount = 0;
+        let negResExoCount = 0;
+        let totalCurtailmentGWh = 0;
+        let sumCo2Prod = 0;
+        let sumCo2Cons = 0;
+        let sumCo2MEF = 0;
+        let netStorageCo2Tons = 0;
+
+        for (let i = 0; i < N_POINTS; i++) {
+          const bessP = activeTraj.actualPower[i]; // + = discharge, - = charge
+          // Charging (-bessP > 0) increases residual load; Discharging (bessP > 0) reduces residual load
+          resEffective[i] = resAfterTrade[i] - bessP;
+
+          // Surplus potential vs. Estimated Curtailment
+          if (d.resExo[i] < 0) {
+            negResExoCount++;
+            surplusPotentialGW[i] = -d.resExo[i];
+          } else {
+            surplusPotentialGW[i] = 0;
+          }
+
+          // Curtailment occurs when even after exports and BESS charging, effective residual load is negative
+          if (resEffective[i] < 0) {
+            curtailmentGW[i] = -resEffective[i];
+            totalCurtailmentGWh += curtailmentGW[i] * DT_CORRECT;
+          } else {
+            curtailmentGW[i] = 0;
+          }
+
+          // Final Merit Order evaluation
+          const finalMO = evaluateMeritOrder(resEffective[i], {
+            includeStatic15GW,
+            includeLegacyNuclear
+          });
+
+          priceFinal[i] = finalMO.price;
+          marginalCarrier[i] = finalMO.marginalName;
+          co2MEF[i] = finalMO.mef;
+
+          sumPrice += finalMO.price;
+          if (finalMO.price < minPrice) minPrice = finalMO.price;
+          if (finalMO.price > maxPrice) maxPrice = finalMO.price;
+          if (finalMO.price < 0) negPriceCount++;
+
+          // Domestic Generation CO2 Intensity (g CO2 / kWh)
+          const cleanGenGW = d.wind[i] + d.solar[i] + d.biomass[i] + d.hydro[i] - curtailmentGW[i];
+          const totalDomGenGW = Math.max(1.0, cleanGenGW + finalMO.domesticThermalGenGW);
+          // Biomass lifecycle proxy or direct combustion = 0 in direct stack, add small 25 g/kWh operational factor
+          const domEmissionsRate = finalMO.domesticFossilEmissionsTonsPerHour + (d.biomass[i] * 25);
+          co2ProdIntensity[i] = domEmissionsRate / totalDomGenGW;
+
+          // Consumption-Based CO2 Intensity (including Cross-Border Imports)
+          if (state.tradeMode === 'static15') {
+            // Baseline model flaw: aggregates net import first and applies static average import factor
+            const netImpGW = Math.max(0, netImport[i]);
+            const consTotalGW = totalDomGenGW + netImpGW;
+            co2ConsIntensity[i] =
+              (domEmissionsRate + netImpGW * EMISSION_FACTORS.importStaticAvg) / consTotalGW;
+          } else {
+            // Directional cluster-resolved import accounting (Gross imports per cluster)
+            const impLowCGW = Math.max(0, flowLowC[i]);
+            const impFossilGW = Math.max(0, flowFossil[i]);
+            const consTotalGW = totalDomGenGW + impLowCGW + impFossilGW;
+            const importEmissions =
+              impLowCGW * EMISSION_FACTORS.importLowCarbon +
+              impFossilGW * EMISSION_FACTORS.importFossil;
+            co2ConsIntensity[i] = (domEmissionsRate + importEmissions) / consTotalGW;
+          }
+
+          sumCo2Prod += co2ProdIntensity[i];
+          sumCo2Cons += co2ConsIntensity[i];
+          sumCo2MEF += co2MEF[i];
+
+          // Marginal CO2 effect of BESS in quarter-hour i:
+          // When charging (bessP < 0), BESS adds load at marginal factor mefExogenous[i]
+          // When discharging (bessP > 0), BESS displaces thermal generation at mefExogenous[i]
+          // Net change in system CO2 (t CO2) = (-bessP * MEF) * 0.25h
+          netStorageCo2Tons += (-bessP * mefExogenous[i]) * DT_CORRECT;
+        }
+
+        // Compute Physical Energy Balance Error (GWh)
+        let socIntegrationErrorGWh = 0;
+        if (state.dtMode === 'buggy') {
+          // Under dt = 1.0h, 3/4 of every apparent SOC energy change is phantom energy
+          socIntegrationErrorGWh = (trajBuggy.totalChargedGWh + trajBuggy.totalDischargedGWh) * 3.0;
+        }
+        let tradeDoubleCountErrorGWh = 0;
+        if (state.tradeMode === 'doublecount') {
+          for (let i = 0; i < N_POINTS; i++) {
+            tradeDoubleCountErrorGWh += Math.abs(netImport[i]) * DT_CORRECT;
+          }
+        }
+        const totalEnergyErrorGWh = socIntegrationErrorGWh + tradeDoubleCountErrorGWh;
+
+        const equivalentCycles =
+          eMax > 0 ? activeTraj.totalDischargedGWh / eMax : 0;
+        const roundTripLossesGWh = Math.max(
+          0,
+          activeTraj.totalChargedGWh - activeTraj.totalDischargedGWh
+        );
+
+        state.simResult = {
+          flowLowC,
+          flowFossil,
+          netImport,
+          resAfterTrade,
+          resEffective,
+          surplusPotentialGW,
+          curtailmentGW,
+          trajCorrect,
+          trajBuggy,
+          activeTraj,
+          priceExogenous,
+          priceFinal,
+          marginalCarrier,
+          co2ProdIntensity,
+          co2ConsIntensity,
+          co2MEF,
+          kpis: {
+            avgPrice: sumPrice / N_POINTS,
+            minPrice,
+            maxPrice,
+            negPriceCount,
+            negResExoCount,
+            totalCurtailmentGWh,
+            clipRateActive: activeTraj.clipRatePct,
+            clipRateCorrect: trajCorrect.clipRatePct,
+            clipRateBuggy: trajBuggy.clipRatePct,
+            equivalentCycles,
+            roundTripLossesGWh,
+            avgCo2Prod: sumCo2Prod / N_POINTS,
+            avgCo2Cons: sumCo2Cons / N_POINTS,
+            avgCo2MEF: sumCo2MEF / N_POINTS,
+            netStorageCo2Tons,
+            socIntegrationErrorGWh,
+            tradeDoubleCountErrorGWh,
+            totalEnergyErrorGWh
+          }
+        };
+
+        updateKPIsAndBanners();
+        renderAllCharts();
+        updateInspectorBar(state.hoverIndex);
+      }
+
+      // -------------------------------------------------------------------
+      // 5. UI KPI & STATUS BANNER UPDATER
+      // -------------------------------------------------------------------
+      function fmtDE(num, decimals = 1) {
+        return num.toLocaleString('de-DE', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function updateKPIsAndBanners() {
+        const k = state.simResult.kpis;
+
+        // Control Banners
+        const dtBanner = document.getElementById('dt-status-banner');
+        if (state.dtMode === 'correct') {
+          dtBanner.className = 'mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-emerald-950/50 border border-emerald-700/40 text-emerald-300';
+          dtBanner.textContent = '✓ Energieerhaltung erfüllt (Δt = 0,25 h). Rote Kurve in Chart 2 zeigt den 4x-Defekt.';
+        } else {
+          dtBanner.className = 'mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-rose-950/60 border border-rose-600/50 text-rose-300';
+          dtBanner.textContent = `⚠ DEFEKT AKTIV (Δt = 1,0 h): 4x schnellere SOC-Sättigung (${fmtDE(k.clipRateBuggy, 1)}% Clipping)!`;
+        }
+
+        const dispBanner = document.getElementById('dispatch-status-banner');
+        if (state.dispatchMode === 'coopt') {
+          dispBanner.className = 'mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-sky-950/50 border border-sky-700/40 text-sky-300';
+          dispBanner.textContent = `Ko-Optimierung: Lädt nur bei Spread > Grenzkosten / η_RT (${Math.round(state.etaRT * 100)}%) + 12 €/MWh.`;
+        } else if (state.dispatchMode === 'heuristic') {
+          dispBanner.className = 'mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-amber-950/50 border border-amber-700/40 text-amber-300';
+          dispBanner.textContent = 'Heuristik: Glättet Residuallast blind gegenüber Wirkungsgradverlusten & MEF.';
+        } else {
+          dispBanner.className = 'mt-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-400';
+          dispBanner.textContent = 'Referenzmodus: Kein aktiver Batteriespeicher im System.';
+        }
+
+        // KPI 1: Price
+        document.getElementById('kpi-price-avg').textContent = `${fmtDE(k.avgPrice, 2)} €/MWh`;
+        document.getElementById('kpi-price-spread').textContent = `Min: ${fmtDE(k.minPrice, 1)} € | Max: ${fmtDE(k.maxPrice, 1)} €`;
+        const priceDeltaEl = document.getElementById('kpi-price-delta');
+        if (state.tradeMode === 'doublecount') {
+          priceDeltaEl.className = 'text-[11px] font-mono text-rose-400 border-t border-slate-800/80 pt-1.5';
+          priceDeltaEl.textContent = '⚠ Künstlicher Preisverfall durch Doppelzählung!';
+        } else if (state.nuclearMode === 'legacy_nuclear') {
+          priceDeltaEl.className = 'text-[11px] font-mono text-amber-300 border-t border-slate-800/80 pt-1.5';
+          priceDeltaEl.textContent = '⚠ Preis durch 4 GW DE-Kernkraft-Relikt gedrückt';
+        } else {
+          priceDeltaEl.className = 'text-[11px] font-mono text-emerald-400 border-t border-slate-800/80 pt-1.5';
+          priceDeltaEl.textContent = `Spannweite: ${fmtDE(k.maxPrice - k.minPrice, 1)} €/MWh`;
+        }
+
+        // KPI 2: Negative Prices & Curtailment
+        document.getElementById('kpi-neg-prices').textContent = `${k.negPriceCount} QH`;
+        document.getElementById('kpi-neg-hours').textContent = `(${fmtDE(k.negPriceCount * 0.25, 2)} h)`;
+        document.getElementById('kpi-neg-residual').textContent =
+          `Exogen R_exo < 0: ${k.negResExoCount} QH (${fmtDE(k.negResExoCount * 0.25, 2)} h)`;
+        document.getElementById('kpi-curtailment-est').textContent =
+          `Bilanzielle Abregelung: ${fmtDE(k.totalCurtailmentGWh, 1)} GWh`;
+
+        // KPI 3: SOC Clipping Rate
+        const clipEl = document.getElementById('kpi-clip-active');
+        clipEl.textContent = `${fmtDE(k.clipRateActive, 1)} %`;
+        clipEl.className =
+          state.dtMode === 'buggy'
+            ? 'text-xl font-bold font-mono text-rose-400'
+            : 'text-xl font-bold font-mono text-emerald-400';
+        document.getElementById('kpi-clip-compare').textContent =
+          `Korrekt (0,25h): ${fmtDE(k.clipRateCorrect, 1)}% | Defekt (1,0h): ${fmtDE(k.clipRateBuggy, 1)}%`;
+        document.getElementById('kpi-cycles').textContent =
+          `Äquivalente Vollzyklen: ${fmtDE(k.equivalentCycles, 1)} / Woche`;
+
+        // KPI 4: Average CO2
+        document.getElementById('kpi-co2-cons').textContent = `${Math.round(k.avgCo2Cons)} g/kWh`;
+        document.getElementById('kpi-co2-prod').textContent =
+          `Inlands-Erzeugung: ${Math.round(k.avgCo2Prod)} g/kWh`;
+        document.getElementById('kpi-co2-mef').textContent =
+          `Ø Marginal (MEF): ${Math.round(k.avgCo2MEF)} g/kWh`;
+
+        // KPI 5: Net Storage CO2 Effect
+        const bessCo2El = document.getElementById('kpi-bess-co2');
+        const sign = k.netStorageCo2Tons > 0 ? '+' : '';
+        bessCo2El.textContent = `${sign}${Math.round(k.netStorageCo2Tons).toLocaleString('de-DE')} t CO₂`;
+        bessCo2El.className =
+          k.netStorageCo2Tons <= 0
+            ? 'text-xl font-bold font-mono text-emerald-400'
+            : 'text-xl font-bold font-mono text-rose-400';
+        document.getElementById('kpi-bess-loss').textContent =
+          `Wirkungsgradverluste: ${fmtDE(k.roundTripLossesGWh, 1)} GWh`;
+        document.getElementById('kpi-bess-co2-note').textContent =
+          k.netStorageCo2Tons <= 0
+            ? '✓ Netto-Emissionsminderung (MEF-Bilanz)'
+            : '⚠ Speicher erhöht Emissionen (Kohle-Laden / η-Verlust)!';
+
+        // KPI 6: Energy Balance Error
+        const errEl = document.getElementById('kpi-energy-error');
+        const verdictEl = document.getElementById('kpi-audit-verdict');
+        errEl.textContent = `${fmtDE(k.totalEnergyErrorGWh, 1)} GWh`;
+        document.getElementById('kpi-error-detail').textContent =
+          `SOC-Bug: ${fmtDE(k.socIntegrationErrorGWh, 1)} GWh | Handel: ${fmtDE(k.tradeDoubleCountErrorGWh, 1)} GWh`;
+        if (k.totalEnergyErrorGWh < 0.05) {
+          errEl.className = 'text-xl font-bold font-mono text-emerald-400';
+          verdictEl.className = 'text-[11px] font-mono text-emerald-400 border-t border-slate-800/80 pt-1.5';
+          verdictEl.textContent = '✓ Bilanzgleichung physikalisch konsistent';
+        } else {
+          errEl.className = 'text-xl font-bold font-mono text-rose-400';
+          verdictEl.className = 'text-[11px] font-mono text-rose-400 border-t border-slate-800/80 pt-1.5';
+          verdictEl.textContent = '✗ Verletzung des Energieerhaltungssatzes!';
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 6. SYNCHRONIZED INSPECTOR & HOVER HANDLER
+      // -------------------------------------------------------------------
+      function updateInspectorBar(idx) {
+        const i = Math.max(0, Math.min(N_POINTS - 1, idx));
+        const d = state.baseData;
+        const r = state.simResult;
+        const ts = d.timestamps[i];
+
+        document.getElementById('inspector-time').textContent =
+          `${ts.label} (Index #${i + 1} / ${N_POINTS})`;
+        document.getElementById('mo-time-label').textContent = `${ts.shortLabel} (#${i + 1})`;
+
+        const metricsContainer = document.getElementById('inspector-metrics');
+        metricsContainer.innerHTML = `
+          <span class="text-slate-300">R_exo: <strong class="text-sky-300">${fmtDE(d.resExo[i], 1)} GW</strong></span>
+          <span class="text-slate-300">R_eff: <strong class="text-emerald-300">${fmtDE(r.resEffective[i], 1)} GW</strong></span>
+          <span class="text-slate-300">SOC (0,25h): <strong class="text-sky-300">${fmtDE(r.trajCorrect.socPct[i], 1)} %</strong></span>
+          <span class="text-slate-300">SOC (1,0h Bug): <strong class="text-rose-400">${fmtDE(r.trajBuggy.socPct[i], 1)} %</strong></span>
+          <span class="text-slate-300">Netto-Import: <strong class="text-amber-300">${fmtDE(r.netImport[i], 1)} GW</strong></span>
+          <span class="text-slate-300">Preis: <strong class="text-white">${fmtDE(r.priceFinal[i], 1)} €/MWh</strong></span>
+          <span class="text-slate-300">CO₂ (Verbr./MEF): <strong class="text-purple-300">${Math.round(r.co2ConsIntensity[i])} / ${Math.round(r.co2MEF[i])} g/kWh</strong></span>
+        `;
+
+        // Also update the Merit-Order curve (Chart 4B) for timestamp i
+        drawChart4B_MeritOrder(i);
+      }
+
+      // -------------------------------------------------------------------
+      // 7. HIGH-DPI HTML5 CANVAS CHART RENDERING ENGINE
+      // -------------------------------------------------------------------
+      function setupCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(160, Math.floor(rect.height * dpr));
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        return { ctx, width: rect.width, height: rect.height, canvas };
+      }
+
+      function drawTimeGridAndAxes(ctx, pad, plotW, plotH, yMin, yMax, yUnit, yStep) {
+        ctx.save();
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+
+        // Horizontal Y-grid lines
+        const firstTick = Math.ceil(yMin / yStep) * yStep;
+        for (let val = firstTick; val <= yMax; val += yStep) {
+          const y = pad.top + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.strokeStyle = Math.abs(val) < 1e-6 ? '#475569' : '#1e293b';
+          ctx.stroke();
+
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${val}${yUnit}`, pad.left - 6, y);
+        }
+
+        // Vertical Day Boundaries (every 96 quarter-hours)
+        for (let day = 0; day <= 7; day++) {
+          const x = pad.left + (day / 7) * plotW;
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, pad.top + plotH);
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+
+          if (day < 7) {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(`Tag ${day + 1} (${DAY_NAMES[day]})`, x + plotW / 14, pad.top + plotH + 6);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawCrosshair(ctx, pad, plotW, plotH, idx) {
+        const x = pad.left + (idx / (N_POINTS - 1)) * plotW;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.2;
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, pad.top + plotH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // CHART 1: Residual Load (GW) & Surplus Potential vs. Curtailment
+      function drawChart1_ResidualLoad() {
+        const { ctx, width, height } = setupCanvas('canvas-chart1');
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 12, right: 18, bottom: 24, left: 52 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const d = state.baseData;
+        const r = state.simResult;
+        const yMin = -30;
+        const yMax = 70;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = v => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH;
+        const yZero = mapY(0);
+
+        drawTimeGridAndAxes(ctx, pad, plotW, plotH, yMin, yMax, ' GW', 20);
+
+        // Shaded Area 1: Exogenous Surplus Potential (R_exo < 0) in Cyan
+        ctx.save();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), d.resExo[i] < 0 ? mapY(d.resExo[i]) : yZero);
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Shaded Area 2: Unabsorbed Curtailment (R_eff < 0) in Rose/Red
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), r.resEffective[i] < 0 ? mapY(r.resEffective[i]) : yZero);
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Line 1: Exogenous Residual Load (Grey)
+        ctx.beginPath();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.3;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(d.resExo[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Line 2: Effective Residual Load after Storage & Net Import (Emerald)
+        ctx.beginPath();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.resEffective[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawCrosshair(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // CHART 2: Storage SOC (%) & 4x Integration Error Comparison
+      function drawChart2_SOC() {
+        const { ctx, width, height } = setupCanvas('canvas-chart2');
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 14, right: 52, bottom: 24, left: 52 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const r = state.simResult;
+        const yMin = 0;
+        const yMax = 100;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = pct => pad.top + plotH - (Math.max(0, Math.min(100, pct)) / 100) * plotH;
+
+        drawTimeGridAndAxes(ctx, pad, plotW, plotH, yMin, yMax, '%', 25);
+
+        // Right Y-axis for Charge/Discharge Power (GW)
+        const pAxisMax = Math.max(5, state.pMax * 1.2);
+        const yZeroPower = pad.top + plotH * 0.5;
+        ctx.save();
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'left';
+        ctx.fillText(`+${fmtDE(pAxisMax, 0)}GW`, pad.left + plotW + 4, pad.top + 6);
+        ctx.fillText(`0GW`, pad.left + plotW + 4, yZeroPower);
+        ctx.fillText(`-${fmtDE(pAxisMax, 0)}GW`, pad.left + plotW + 4, pad.top + plotH - 4);
+        ctx.restore();
+
+        // Draw Charge/Discharge Power Bars around center line
+        const barW = Math.max(1, plotW / N_POINTS);
+        for (let i = 0; i < N_POINTS; i++) {
+          const p = r.activeTraj.actualPower[i]; // + = discharge, - = charge
+          if (Math.abs(p) > 0.05) {
+            const x = mapX(i);
+            const h = (Math.abs(p) / pAxisMax) * (plotH * 0.45);
+            if (p > 0) {
+              ctx.fillStyle = 'rgba(16, 185, 129, 0.32)';
+              ctx.fillRect(x - barW / 2, yZeroPower - h, barW, h);
+            } else {
+              ctx.fillStyle = 'rgba(99, 102, 241, 0.35)';
+              ctx.fillRect(x - barW / 2, yZeroPower, barW, h);
+            }
+          }
+        }
+
+        // Highlight 4x Clipping zones of the buggy trajectory at top/bottom border
+        ctx.save();
+        for (let i = 0; i < N_POINTS; i++) {
+          if (r.trajBuggy.clippedFlags[i]) {
+            const x = mapX(i);
+            const yClip = r.trajBuggy.socPct[i] > 50 ? pad.top : pad.top + plotH - 4;
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.75)';
+            ctx.fillRect(x - 1, yClip, 2.2, 4);
+          }
+        }
+        ctx.restore();
+
+        // Trajectory 1: Defective SOC (dt = 1.0 h, 4x Integration Error) in dashed Rose
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = state.dtMode === 'buggy' ? 2.2 : 1.4;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.trajBuggy.socPct[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Trajectory 2: Physically Valid SOC (dt = 0.25 h) in solid Sky Blue
+        ctx.beginPath();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = state.dtMode === 'correct' ? 2.2 : 1.4;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.trajCorrect.socPct[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawCrosshair(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // CHART 3: Cross-Border Flows by Neighbor Cluster vs. Static 15 GW Block
+      function drawChart3_Flows() {
+        const { ctx, width, height } = setupCanvas('canvas-chart3');
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 12, right: 18, bottom: 24, left: 52 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const r = state.simResult;
+        const yMin = -25;
+        const yMax = 25;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = v => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH;
+        const yZero = mapY(0);
+
+        drawTimeGridAndAxes(ctx, pad, plotW, plotH, yMin, yMax, ' GW', 10);
+
+        // Area 1: Low-Carbon Neighbor Cluster (FR/CH/NO/DK)
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), mapY(r.flowLowC[i]));
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Area 2: Fossil-Weighted Neighbor Cluster (PL/CZ/NL)
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), mapY(r.flowFossil[i]));
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Static +15 GW Reference Line (Baseline Merit-Order Import Block)
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 1.5;
+        const y15 = mapY(15.0);
+        ctx.moveTo(pad.left, y15);
+        ctx.lineTo(pad.left + plotW, y15);
+        ctx.stroke();
+        ctx.restore();
+
+        // Total Net Import Line (White)
+        ctx.beginPath();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.7;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.netImport[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawCrosshair(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // CHART 4A: 672-Point Day-Ahead Price Time Series (€/MWh)
+      function drawChart4A_PriceSeries() {
+        const { ctx, width, height } = setupCanvas('canvas-chart4a');
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 12, right: 18, bottom: 24, left: 56 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const r = state.simResult;
+        const yMin = -60;
+        const yMax = 200;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = v => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH;
+        const yZero = mapY(0);
+
+        drawTimeGridAndAxes(ctx, pad, plotW, plotH, yMin, yMax, ' €', 50);
+
+        // Highlight Negative Price Intervals (< 0 €/MWh)
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), r.priceFinal[i] < 0 ? mapY(r.priceFinal[i]) : yZero);
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Exogenous Price Reference (Slate Grey)
+        ctx.beginPath();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.priceExogenous[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Active Scenario Model Price (Amber)
+        ctx.beginPath();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.priceFinal[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawCrosshair(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // CHART 4B: Interactive Merit-Order Supply Curve at Timestamp idx
+      function drawChart4B_MeritOrder(idx) {
+        const { ctx, width, height } = setupCanvas('canvas-chart4b');
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 12, right: 14, bottom: 26, left: 46 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const d = state.baseData;
+        const r = state.simResult;
+        const includeLegacyNuclear = state.nuclearMode === 'legacy_nuclear';
+        const includeStatic15GW = state.tradeMode === 'static15' || state.tradeMode === 'doublecount';
+
+        const mo = evaluateMeritOrder(r.resEffective[idx], {
+          includeStatic15GW,
+          includeLegacyNuclear
+        });
+
+        const xMaxGW = 75;
+        const yMin = -50;
+        const yMax = 240;
+        const mapX = gw => pad.left + (Math.max(0, Math.min(xMaxGW, gw)) / xMaxGW) * plotW;
+        const mapY = p => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, p)) - yMin) / (yMax - yMin)) * plotH;
+
+        // Grid
+        ctx.save();
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#94a3b8';
+        for (let p = -50; p <= 200; p += 50) {
+          const y = mapY(p);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.strokeStyle = p === 0 ? '#475569' : '#1e293b';
+          ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${p}€`, pad.left - 4, y);
+        }
+        for (let gw = 0; gw <= 70; gw += 15) {
+          const x = mapX(gw);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`${gw}GW`, x, pad.top + plotH + 6);
+        }
+        ctx.restore();
+
+        // Draw Merit-Order Blocks
+        let cumGW = 0;
+        const yZero = mapY(0);
+        for (let b = 0; b < mo.blocks.length; b++) {
+          const blk = mo.blocks[b];
+          const x0 = mapX(cumGW);
+          const x1 = mapX(cumGW + blk.capGW);
+          const y0 = mapY(blk.priceStart);
+          const y1 = mapY(blk.priceEnd);
+
+          // Filled polygon down to 0 € baseline
+          ctx.save();
+          ctx.fillStyle = blk.color + '44';
+          ctx.strokeStyle = blk.color;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x0, yZero);
+          ctx.lineTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x1, yZero);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          cumGW += blk.capGW;
+        }
+
+        // Draw Vertical Demand Lines: Exogenous R_exo (dashed grey) vs Effective R_eff (solid emerald)
+        const xExo = mapX(Math.max(0, d.resExo[idx]));
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.3;
+        ctx.moveTo(xExo, pad.top);
+        ctx.lineTo(xExo, pad.top + plotH);
+        ctx.stroke();
+        ctx.restore();
+
+        const xEff = mapX(Math.max(0, r.resEffective[idx]));
+        const yPrice = mapY(mo.price);
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.0;
+        ctx.moveTo(xEff, pad.top);
+        ctx.lineTo(xEff, pad.top + plotH);
+        ctx.stroke();
+
+        // Intersection Dot
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(xEff, yPrice, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Update Marginal Info Footer
+        const infoEl = document.getElementById('mo-marginal-info');
+        infoEl.innerHTML = `
+          <span>Grenzkraftwerk: <strong class="text-amber-300">${mo.marginalName}</strong></span>
+          <span>Preis: <strong class="text-white">${fmtDE(mo.price, 1)} €/MWh</strong></span>
+        `;
+      }
+
+      // CHART 5: CO2 Intensity (g CO2/kWh) - Production vs. Consumption vs. Marginal (MEF)
+      function drawChart5_CO2() {
+        const { ctx, width, height } = setupCanvas('canvas-chart5');
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 12, right: 18, bottom: 24, left: 56 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const r = state.simResult;
+        const yMin = 0;
+        const yMax = 1150;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = v => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH;
+
+        drawTimeGridAndAxes(ctx, pad, plotW, plotH, yMin, yMax, ' g', 250);
+
+        // Line 1: Marginal Emission Factor (MEF) in dashed Amber
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.3;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.co2MEF[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Line 2: Domestic Production CO2 Intensity (Slate Grey)
+        ctx.beginPath();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.co2ProdIntensity[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Line 3: Consumption-Based CO2 Intensity including Cross-Border Imports (Purple)
+        ctx.beginPath();
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 1.9;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(r.co2ConsIntensity[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawCrosshair(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      function renderAllCharts() {
+        drawChart1_ResidualLoad();
+        drawChart2_SOC();
+        drawChart3_Flows();
+        drawChart4A_PriceSeries();
+        drawChart4B_MeritOrder(state.hoverIndex);
+        drawChart5_CO2();
+      }
+
+      // -------------------------------------------------------------------
+      // 8. INTERACTIVE EVENT LISTENERS (CONTROLS, PRESETS, CANVAS HOVER)
+      // -------------------------------------------------------------------
+      function bindTimeSeriesHover(canvasId, leftPad, rightPad) {
+        const canvas = document.getElementById(canvasId);
+        const handlePointer = e => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const relX = clientX - rect.left - leftPad;
+          const plotW = rect.width - leftPad - rightPad;
+          const frac = Math.max(0, Math.min(1, relX / plotW));
+          const idx = Math.round(frac * (N_POINTS - 1));
+          if (idx !== state.hoverIndex) {
+            state.hoverIndex = idx;
+            renderAllCharts();
+            updateInspectorBar(idx);
+          }
+        };
+        canvas.addEventListener('mousemove', handlePointer);
+        canvas.addEventListener('touchstart', handlePointer, { passive: true });
+        canvas.addEventListener('touchmove', handlePointer, { passive: true });
+      }
+
+      function initControls() {
+        const dtSel = document.getElementById('ctrl-dt-mode');
+        const tradeSel = document.getElementById('ctrl-trade-mode');
+        const nucSel = document.getElementById('ctrl-nuclear-mode');
+        const dispSel = document.getElementById('ctrl-dispatch-mode');
+
+        const sPmax = document.getElementById('slider-pmax');
+        const sEmax = document.getElementById('slider-emax');
+        const sEta = document.getElementById('slider-eta');
+        const sNtc = document.getElementById('slider-ntc');
+
+        function syncUIFromState() {
+          dtSel.value = state.dtMode;
+          tradeSel.value = state.tradeMode;
+          nucSel.value = state.nuclearMode;
+          dispSel.value = state.dispatchMode;
+          sPmax.value = state.pMax;
+          sEmax.value = state.eMax;
+          sEta.value = Math.round(state.etaRT * 100);
+          sNtc.value = state.ntc;
+
+          document.getElementById('val-pmax').textContent = `${fmtDE(state.pMax, 1)} GW`;
+          document.getElementById('val-emax').textContent = `${fmtDE(state.eMax, 1)} GWh`;
+          document.getElementById('val-eta').textContent = `${Math.round(state.etaRT * 100)} %`;
+          document.getElementById('val-ntc').textContent = `${fmtDE(state.ntc, 1)} GW`;
+        }
+
+        dtSel.addEventListener('change', e => {
+          state.dtMode = e.target.value;
+          runSimulation();
+        });
+        tradeSel.addEventListener('change', e => {
+          state.tradeMode = e.target.value;
+          runSimulation();
+        });
+        nucSel.addEventListener('change', e => {
+          state.nuclearMode = e.target.value;
+          runSimulation();
+        });
+        dispSel.addEventListener('change', e => {
+          state.dispatchMode = e.target.value;
+          runSimulation();
+        });
+
+        sPmax.addEventListener('input', e => {
+          state.pMax = parseFloat(e.target.value);
+          document.getElementById('val-pmax').textContent = `${fmtDE(state.pMax, 1)} GW`;
+          runSimulation();
+        });
+        sEmax.addEventListener('input', e => {
+          state.eMax = parseFloat(e.target.value);
+          document.getElementById('val-emax').textContent = `${fmtDE(state.eMax, 1)} GWh`;
+          runSimulation();
+        });
+        sEta.addEventListener('input', e => {
+          state.etaRT = parseFloat(e.target.value) / 100;
+          document.getElementById('val-eta').textContent = `${Math.round(state.etaRT * 100)} %`;
+          runSimulation();
+        });
+        sNtc.addEventListener('input', e => {
+          state.ntc = parseFloat(e.target.value);
+          document.getElementById('val-ntc').textContent = `${fmtDE(state.ntc, 1)} GW`;
+          runSimulation();
+        });
+
+        // Preset 1: Best Practice Corrected Target Model
+        document.getElementById('preset-valid').addEventListener('click', () => {
+          state.dtMode = 'correct';
+          state.tradeMode = 'dynamic';
+          state.nuclearMode = 'ex_nuclear';
+          state.dispatchMode = 'coopt';
+          state.pMax = 12.0;
+          state.eMax = 28.0;
+          state.etaRT = 0.86;
+          state.ntc = 15.0;
+          syncUIFromState();
+          runSimulation();
+        });
+
+        // Preset 2: Defective Baseline Model (dt = 1.0h, Static 15 GW block, Heuristic BESS, Legacy Nuclear)
+        document.getElementById('preset-baseline-bugs').addEventListener('click', () => {
+          state.dtMode = 'buggy';
+          state.tradeMode = 'static15';
+          state.nuclearMode = 'legacy_nuclear';
+          state.dispatchMode = 'heuristic';
+          state.pMax = 12.0;
+          state.eMax = 24.0;
+          state.etaRT = 0.85;
+          state.ntc = 15.0;
+          syncUIFromState();
+          runSimulation();
+        });
+
+        // Preset 3: Pathological Double Counting (15 GW Block + cbpf in Residual Load)
+        document.getElementById('preset-double-count').addEventListener('click', () => {
+          state.dtMode = 'correct';
+          state.tradeMode = 'doublecount';
+          state.nuclearMode = 'ex_nuclear';
+          state.dispatchMode = 'coopt';
+          syncUIFromState();
+          runSimulation();
+        });
+
+        // Preset 4: Regenerate Synthetic Weather Seed
+        document.getElementById('preset-regenerate').addEventListener('click', () => {
+          state.seed = (state.seed * 1664525 + 1013904223) % 100000;
+          state.baseData = generateSyntheticWeek(state.seed);
+          runSimulation();
+        });
+
+        // Bind synchronized hover across all 672-point time-series canvases
+        bindTimeSeriesHover('canvas-chart1', 52, 18);
+        bindTimeSeriesHover('canvas-chart2', 52, 52);
+        bindTimeSeriesHover('canvas-chart3', 52, 18);
+        bindTimeSeriesHover('canvas-chart4a', 56, 18);
+        bindTimeSeriesHover('canvas-chart5', 56, 18);
+
+        window.addEventListener('resize', () => {
+          renderAllCharts();
+        });
+      }
+
+      // Initialize on Window Load
+      window.onload = function () {
+        state.baseData = generateSyntheticWeek(state.seed);
+        initControls();
+        runSimulation();
+      };
+    })();
+  </script>
+</body>
+</html>

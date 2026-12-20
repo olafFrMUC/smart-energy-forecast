@@ -1,0 +1,14 @@
+{
+  "baseline_version": "synthetic-unchanged-baseline-v1",
+  "baseline_run_id": "synthetic-baseline-run-20260101T010000Z",
+  "issued_at": "2026-01-01T01:00:00Z",
+  "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "predictions": [
+    {
+      "timestamp": "2026-01-01T02:00:00Z",
+      "value_mw": 100.0
+    }
+  ],
+  "provenance": "synthetic manual baseline capture; not a product response",
+  "licence": "synthetic-no-external-data"
+}

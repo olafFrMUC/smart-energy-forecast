@@ -1,0 +1,27 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      SEF_PROFILE: ${SEF_PROFILE:-local}
+      SEF_DATA_MODE: ${SEF_DATA_MODE:-fixture}
+      SEF_DATABASE_PATH: ${SEF_DATABASE_PATH:-/app/var/sef-runtime.db}
+      SEF_API_KEYS: ${SEF_API_KEYS:?set fixed key references}
+      SEF_EXTERNAL_ACCESS_ENABLED: ${SEF_EXTERNAL_ACCESS_ENABLED:-false}
+      SEF_REQUEST_RECALIBRATION_ENABLED: ${SEF_REQUEST_RECALIBRATION_ENABLED:-false}
+      SEF_CALIBRATION_SCHEDULE_ENABLED: ${SEF_CALIBRATION_SCHEDULE_ENABLED:-false}
+      SEF_CALIBRATION_SCHEDULE_TIME: ${SEF_CALIBRATION_SCHEDULE_TIME:-01:00}
+      SEF_CALIBRATION_SCHEDULE_TIMEZONE: ${SEF_CALIBRATION_SCHEDULE_TIMEZONE:-Europe/Berlin}
+      SEF_CALIBRATION_MAX_INPUT_AGE_HOURS: ${SEF_CALIBRATION_MAX_INPUT_AGE_HOURS:-36}
+      SEF_CALIBRATION_LEASE_SECONDS: ${SEF_CALIBRATION_LEASE_SECONDS:-300}
+      SEF_PROSPECTIVE_ARCHIVE_DIR: ${SEF_PROSPECTIVE_ARCHIVE_DIR:-/app/prospective-archive}
+    ports: ["${SEF_BACKEND_BIND:-8000}:8000"]
+    volumes:
+      - sef-data:/app/var
+      - ${SEF_PROSPECTIVE_ARCHIVE_HOST_DIR:-/home/your-user/sef-prospective-archive}:/app/prospective-archive:ro
+  frontend:
+    build: ./frontend
+    ports: ["${SEF_FRONTEND_BIND:-3000}:80"]
+    depends_on: [backend]
+
+volumes:
+  sef-data:

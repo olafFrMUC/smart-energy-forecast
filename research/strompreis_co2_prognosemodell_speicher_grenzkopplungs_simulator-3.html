@@ -1,0 +1,3344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strompreis- &amp; CO₂-Prognosemodell: Kritischer Audit- &amp; Invarianten-Simulator (672 QH, UTC)</title>
+  <style>
+    /* =====================================================================
+       100% SELF-CONTAINED LOCAL CSS — ZERO EXTERNAL CDN OR FONT DEPENDENCIES
+       ===================================================================== */
+    :root {
+      --bg-base: #060a12;
+      --bg-panel: #0d1424;
+      --bg-card: #121c31;
+      --bg-input: #090f1d;
+      --border-subtle: #1e2d4a;
+      --border-strong: #2e436e;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent-sky: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-purple: #c084fc;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      font-size: 14px;
+      overflow-x: hidden;
+    }
+
+    code, pre, .mono {
+      font-family: var(--font-mono);
+    }
+
+    .container {
+      max-width: 1620px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Sticky Top Banner & Navigation */
+    .top-Synthetic-Banner {
+      background: linear-gradient(90deg, #450a0a 0%, #78350f 50%, #450a0a 100%);
+      border-bottom: 1px solid #f59e0b;
+      color: #fef3c7;
+      padding: 6px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.04em;
+    }
+
+    header.app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: rgba(6, 10, 18, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 0;
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-group h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-group p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background-color: var(--bg-panel);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: #ffffff;
+      border-color: var(--border-strong);
+    }
+
+    .tab-btn.active {
+      background-color: rgba(56, 189, 248, 0.16);
+      color: var(--accent-sky);
+      border-color: var(--accent-sky);
+    }
+
+    /* Epistemic & Synthetic Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.3;
+      vertical-align: middle;
+    }
+
+    .badge-synth {
+      background-color: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+    }
+
+    .badge-phys {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .badge-emp {
+      background-color: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .badge-model {
+      background-color: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .badge-spec {
+      background-color: rgba(192, 132, 252, 0.15);
+      color: #c084fc;
+      border: 1px solid rgba(192, 132, 252, 0.4);
+    }
+
+    .badge-fail {
+      background-color: rgba(244, 63, 94, 0.2);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.6);
+    }
+
+    .badge-pass {
+      background-color: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.6);
+    }
+
+    /* Layout Panels & Grids */
+    .panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .grid-6 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Preset Buttons */
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .btn-preset-1 {
+      background-color: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+
+    .btn-preset-2 {
+      background-color: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+
+    .btn-preset-3 {
+      background-color: rgba(192, 132, 252, 0.16);
+      border-color: rgba(192, 132, 252, 0.55);
+      color: #d8b4fe;
+    }
+
+    .btn.active-preset {
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+
+    /* Form Controls */
+    .ctrl-group {
+      margin-bottom: 10px;
+    }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .ctrl-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--accent-sky);
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: var(--font-sans);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-sky);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-main);
+      margin-top: 8px;
+      padding: 7px 9px;
+      background-color: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      margin-top: 2px;
+      accent-color: var(--accent-emerald);
+    }
+
+    /* KPI Values */
+    .kpi-title {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .kpi-main {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 6px 0 3px 0;
+    }
+
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .kpi-footer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Tables */
+    table.audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    table.audit-table th,
+    table.audit-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.audit-table th {
+      background-color: var(--bg-input);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Canvas Wrappers */
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 225px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    /* Inspector Bar */
+    .inspector-bar {
+      position: sticky;
+      top: 61px;
+      z-index: 40;
+      background-color: rgba(13, 20, 36, 0.96);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 9px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .tab-section {
+      display: none;
+    }
+
+    .tab-section.active {
+      display: block;
+    }
+
+    .text-emerald { color: #34d399; }
+    .text-rose { color: #fb7185; }
+    .text-amber { color: #fbbf24; }
+    .text-sky { color: #38bdf8; }
+    .text-purple { color: #c084fc; }
+
+    .prose-list {
+      padding-left: 18px;
+      margin-top: 6px;
+    }
+    .prose-list li {
+      margin-bottom: 6px;
+      color: var(--text-main);
+      font-size: 13px;
+    }
+    .formula-box {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #bae6fd;
+      margin: 8px 0;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MANDATORY GLOBAL SYNTHETIC DATA BANNER -->
+  <div class="top-Synthetic-Banner">
+    ⚠️ SYNTHETIC DATA — NOT EVALUATED | AUSSCHLIESSLICH SYNTHETISCHE TESTDATEN (672 VIERTELSTUNDEN, UTC) — KEINE EMPIRISCHE PROGNOSEQUALITÄT BEHAUPTET
+  </div>
+
+  <!-- STICKY HEADER & TAB SWITCHER -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="title-group">
+        <h1>
+          <span>Strompreis- &amp; CO₂-Prognosemodell: Speicher- &amp; Grenzkopplungs-Audit</span>
+          <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+        </h1>
+        <p>
+          Kritische Untersuchung von Batteriespeichern, grenzüberschreitendem Stromhandel (cbpf), Merit-Order-Monotonie und 15-Minuten-SOC-Integration (Δt = 0,25 h)
+        </p>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Hauptnavigation">
+        <button class="tab-btn active" data-tab="tab-sim">C. Interaktiver Simulator &amp; Unit-Tests</button>
+        <button class="tab-btn" data-tab="tab-critique">A. Kritische Bewertung &amp; Fragen 1–6</button>
+        <button class="tab-btn" data-tab="tab-contract">B. Modellierungs- &amp; Validierungsvertrag</button>
+        <button class="tab-btn" data-tab="tab-sources">D. Quellen, Evidenz-Zuordnung &amp; Offene Fragen</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top: 18px; padding-bottom: 48px;">
+
+    <!-- =====================================================================
+         TAB 1 (PART C): INTERACTIVE SIMULATOR & AUTOMATED INVARIANT SUITE
+         ===================================================================== -->
+    <section id="tab-sim" class="tab-section active">
+
+      <!-- PRESET & BASELINE SELECTOR PANEL -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>1. Szenario-Presets &amp; Illustrative Baseline-Auswahl (672 Punkte, Δt = 0,25 h, UTC)</span>
+              <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
+              <strong>Hinweis zur Modelltreue:</strong> Dieser Simulator verwendet durchgängig einen <strong>illustrativen, nicht SEF-getreuen Stack (Synthetisches Prüfszenario)</strong> <span class="badge badge-model">[Illustrativer Prüf-Stack]</span>. Die aktive deutsche Kernkraftkapazität beträgt exakt <strong>0,0 GW (0 MW)</strong> (`id: 'nuclear', capMW: 0`) <span class="badge badge-emp">[Evidenz: BNetzA/SMARD, Abschaltung 15.04.2023]</span>. Alle Speichereffekte werden als vollständige Differenz <strong>Lauf A (mit Speicher) minus Lauf B (ohne Speicher)</strong> berechnet.
+            </p>
+          </div>
+          <div class="preset-bar">
+            <button id="btn-preset-target" class="btn btn-preset-1 active-preset">
+              Preset 1: Korrigiertes Zielmodell (Illustrativer Stack, konsistent, dt=0,25h, SOC_end=SOC_start)
+            </button>
+            <button id="btn-preset-legacy" class="btn btn-preset-2">
+              Preset 2: Illustratives Legacy-Defekt-Szenario (Nicht SEF-getreu: dt=1,0h Bug, 15-GW-Block vs. cbpf, KKW=0 MW)
+            </button>
+            <button id="btn-preset-stress" class="btn btn-preset-3">
+              Preset 3: Hypothetisches Stresstest-Szenario (Frei erfundenes Extremszenario)
+            </button>
+            <button id="btn-new-seed" class="btn" title="Neuen deterministischen Zufalls-Seed für die synthetische Woche wählen">
+              ↻ Synthetischer Wetter-Seed (#<span id="seed-label">42</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Preset Description Banner -->
+        <div id="active-preset-banner" style="padding: 9px 12px; border-radius: 8px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.4); font-family: var(--font-mono); font-size: 12px; color: #6ee7b7; margin-bottom: 14px;">
+          AKTIVES PRESET: Preset 1 (Korrigiertes Zielmodell — Illustrativer, nicht SEF-getreuer Stack) | SYNTHETIC DATA — NOT EVALUATED | Kernkraft (DE) = 0,0 GW | dt = 0,25 h | Physische Grenzflüsse konsistent in Preis &amp; CO₂ | SOC_end = SOC_start erzwungen.
+        </div>
+
+        <!-- 4-COLUMN PARAMETER CONTROL GRID -->
+        <div class="grid-4">
+
+          <!-- Column 1: Storage Capacity, Efficiencies & dt Mode -->
+          <div class="card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:12.5px; color:#fff;">A. Speicher-Physik &amp; Zeitschritt</strong>
+                <span class="badge badge-phys">[Formale Bilanz]</span>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>SOC-Zeitschritt-Integration:</span>
+                </div>
+                <select id="ctrl-dt-mode">
+                  <option value="correct">Korrekt: dt = 0,25 h (MW × 0,25 h = MWh)</option>
+                  <option value="buggy">Legacy-Defekt: dt = 1,00 h (4x Integrationsfehler)</option>
+                </select>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Speicher-Leistung <code>P_max</code> (AC)</span>
+                  <span id="lbl-pmax" class="ctrl-val">8.000 MW (8,0 GW)</span>
+                </div>
+                <input id="sld-pmax" type="range" min="0" max="20000" step="500" value="8000" />
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Speicher-Kapazität <code>E_max</code></span>
+                  <span id="lbl-emax" class="ctrl-val">20.000 MWh (20,0 GWh)</span>
+                </div>
+                <input id="sld-emax" type="range" min="2000" max="50000" step="1000" value="20000" />
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Ladewirkungsgrad <code>eta_charge</code></span>
+                  <span id="lbl-etac" class="ctrl-val">0,90 (90 %)</span>
+                </div>
+                <input id="sld-etac" type="range" min="0.70" max="1.00" step="0.01" value="0.90" />
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Entladewirkungsgrad <code>eta_discharge</code></span>
+                  <span id="lbl-etad" class="ctrl-val">0,90 (90 %)</span>
+                </div>
+                <input id="sld-etad" type="range" min="0.70" max="1.00" step="0.01" value="0.90" />
+              </div>
+            </div>
+            <div id="lbl-etart" class="kpi-footer text-sky">
+              Round-Trip η_RT = 81,0 % (Reale Heuristik, keine LP-Optimierung)
+            </div>
+          </div>
+
+          <!-- Column 2: Initial/Target SOC & Dispatch Heuristic -->
+          <div class="card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:12.5px; color:#fff;">B. Anfangs-/End-SOC &amp; Heuristik</strong>
+                <span class="badge badge-model">[Modellannahme]</span>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Dispatch-Methode (ehrlich deklariert):</span>
+                </div>
+                <select id="ctrl-dispatch-mode">
+                  <option value="heuristic">Regelbasierte Schwellenwert-Heuristik (Residuallast)</option>
+                  <option value="disabled">Deaktiviert (P_charge = 0, P_discharge = 0)</option>
+                </select>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Anfangs-SOC <code>SOC_start</code></span>
+                  <span id="lbl-soc-start" class="ctrl-val">50 % (10.000 MWh)</span>
+                </div>
+                <input id="sld-soc-start" type="range" min="0" max="100" step="5" value="50" />
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Ziel-End-SOC <code>SOC_end_target</code></span>
+                  <span id="lbl-soc-target" class="ctrl-val">50 % (10.000 MWh)</span>
+                </div>
+                <input id="sld-soc-target" type="range" min="0" max="100" step="5" value="50" />
+              </div>
+
+              <label class="checkbox-row">
+                <input id="chk-enforce-endsoc" type="checkbox" checked />
+                <span>
+                  <strong>End-SOC-Bedingung erzwingen</strong> (<code>SOC_end = SOC_end_target</code> durch Rückwärts-Erreichbarkeits-Korridor für fairen Szenario-Vergleich)
+                </span>
+              </label>
+            </div>
+            <div id="lbl-soc-summary" class="kpi-footer text-emerald">
+              SOC_start: 10.000 MWh → SOC_end: 10.000 MWh
+            </div>
+          </div>
+
+          <!-- Column 3: Exogenous Cross-Border Flow Schedule (cbpf) -->
+          <div class="card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:12.5px; color:#fff;">C. Exogener Grenzfluss-Fahrplan (cbpf)</strong>
+                <span class="badge badge-synth">[Synthetisch]</span>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Grenzfluss-Profil (Import &gt; 0, Export &lt; 0):</span>
+                </div>
+                <select id="ctrl-flow-profile">
+                  <option value="diurnal">Tagesprofil (Mittags Solar-Export, Nachts Import)</option>
+                  <option value="const_import">Konstanter Netto-Import (+4.000 MW Basis)</option>
+                  <option value="const_export">Konstanter Netto-Export (-4.000 MW Basis)</option>
+                  <option value="zero">Null-Fluss (Autarkie / 0 MW)</option>
+                </select>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Fahrplan-Offset / Skalierung (MW)</span>
+                  <span id="lbl-flow-offset" class="ctrl-val">+0 MW</span>
+                </div>
+                <input id="sld-flow-offset" type="range" min="-10000" max="10000" step="500" value="0" />
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Parametrischer CO₂-Importfaktor</span>
+                  <span id="lbl-co2-imp" class="ctrl-val">350 g/kWh</span>
+                </div>
+                <input id="sld-co2-imp" type="range" min="50" max="700" step="10" value="350" />
+              </div>
+            </div>
+            <div id="lbl-flow-totals" class="kpi-footer text-amber">
+              Σ Import: -- GWh | Σ Export: -- GWh
+            </div>
+          </div>
+
+          <!-- Column 4: Price-Trade-CO2 Coupling & Merit-Order Structure -->
+          <div class="card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:12.5px; color:#fff;">D. Preis-, Handels- &amp; CO₂-Kopplung</strong>
+                <span class="badge badge-model">[Illustrativer Stack]</span>
+              </div>
+
+              <div class="ctrl-group">
+                <div class="ctrl-label">
+                  <span>Handels-Kopplungsmodus:</span>
+                </div>
+                <select id="ctrl-trade-coupling">
+                  <option value="consistent">Konsistent: cbpf in Residuallast &amp; CO₂ (Kein 15-GW-Block)</option>
+                  <option value="legacy_split">Legacy-Trennung: 15-GW-Block im Preis vs. cbpf nur in CO₂</option>
+                </select>
+              </div>
+
+              <div style="font-size:11px; color:var(--text-muted); background:var(--bg-input); padding:8px; border-radius:6px; border:1px solid var(--border-subtle); margin-top:6px;">
+                <div style="font-weight:700; color:#fff; margin-bottom:3px;">Illustrativer, nicht SEF-getreuer Stack:</div>
+                <div>• Erneuerbare (EE): 0 €/MWh (in R_dom)</div>
+                <div style="color:#38bdf8; font-weight:600;">• Kernkraft (id: 'nuclear'): 0,0 GW (0 MW!)</div>
+                <div>• Braunkohle: 15,0 GW | 55–75 € | 1100 g</div>
+                <div>• Steinkohle: 10,0 GW | 80–100 € | 820 g</div>
+                <div id="mo-spec-import-line">• Synth. Import: 0,0 GW (Deaktiviert)</div>
+                <div>• Erdgas: 25,0 GW | 115–165 € | 420 g</div>
+                <div>• Peak/DSM: 10,0 GW | 170–250 € | 600 g</div>
+              </div>
+            </div>
+            <div id="lbl-coupling-verdict" class="kpi-footer text-emerald">
+              ✓ Preis &amp; CO₂ nutzen identische Handelsmengen
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           2. AUTOMATED INVARIANT & HAND-CALCULABLE TEST VECTOR SUITE
+           ===================================================================== -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>2. Verhaltensbasierte Unit-Tests &amp; System-Invarianten (9 Live-Tests gegen `runSimulationEngine`)</span>
+              <span id="suite-overall-badge" class="badge badge-pass">ALLE 9 TESTS PASS</span>
+              <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin-top:3px;">
+              Alle 9 Tests rufen direkt die produktive Simulations-Engine (<code>stepBatteryInterval</code> / <code>runSimulationEngine</code>) auf – keine tautologischen Formel-Wiederholungen. Schalten Sie auf <strong>Preset 2 (Illustratives Legacy-Defekt-Szenario)</strong>, um zu beobachten, wie die Speicher-, End-SOC- und System-/Handels-Invarianten real als <code>FAIL</code> anschlagen.
+            </p>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th style="width:19%;">Verhaltens-Test / Invariante</th>
+                <th style="width:27%;">Geprüfte Engine-Funktion &amp; Bedingung</th>
+                <th style="width:22%;">Erwarteter Sollwert</th>
+                <th style="width:22%;">Berechneter Engine-Istwert (Live)</th>
+                <th style="width:10%;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="invariant-table-body">
+              <!-- Populated dynamically by evaluateInvariantSuite() -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           3. SIX KPI SUMMARY CARDS (EVERY CARD BADGED SYNTHETIC — NOT EVALUATED)
+           ===================================================================== -->
+      <div class="grid-6" style="margin-bottom: 18px;">
+
+        <!-- KPI 1: Wholesale Price & Storage Effect (Run A minus Run B) -->
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <span class="kpi-title">1. Ø Modellpreis (Lauf A)</span>
+              <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+            </div>
+            <div id="kpi-price-main" class="kpi-main">-- €/MWh</div>
+            <div id="kpi-price-sub" class="kpi-sub">Ohne Speicher (Lauf B): -- €/MWh</div>
+          </div>
+          <div id="kpi-price-foot" class="kpi-footer text-sky">
+            Δ Speichereffekt (A − B): -- €/MWh
+          </div>
+        </div>
+
+        <!-- KPI 2: True Mathematical SOC Residual -->
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <span class="kpi-title">2. Mathematisches SOC-Residuum</span>
+              <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+            </div>
+            <div id="kpi-soc-res-main" class="kpi-main text-emerald">0,0000 MWh</div>
+            <div id="kpi-soc-res-sub" class="kpi-sub">ΔSOC_ist − Σ(η_c·P_c·0,25 − P_d·0,25/η_d)</div>
+          </div>
+          <div id="kpi-soc-res-foot" class="kpi-footer text-emerald">
+            Max. Schritt-Abweichung: 0,0000 MWh
+          </div>
+        </div>
+
+        <!-- KPI 3: Physical Storage Losses & AC Energy Balance -->
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <span class="kpi-title">3. Speicherverluste (AC-Formel)</span>
+              <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+            </div>
+            <div id="kpi-loss-main" class="kpi-main">-- MWh</div>
+            <div id="kpi-loss-sub" class="kpi-sub">(1−η_c)·E_chg_AC + (1/η_d−1)·E_dis_AC</div>
+          </div>
+          <div id="kpi-loss-foot" class="kpi-footer text-amber">
+            E_chg_AC: -- MWh | E_dis_AC: -- MWh
+          </div>
+        </div>
+
+        <!-- KPI 4: CO2 Intensity (Pool / Consumption incl. Uncapped Exports) -->
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <span class="kpi-title">4. Ø CO₂-Intensität (Pool/Verbr.)</span>
+              <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+            </div>
+            <div id="kpi-co2-main" class="kpi-main">-- g/kWh</div>
+            <div id="kpi-co2-sub" class="kpi-sub">Inlands-Erzeugung: -- g/kWh</div>
+          </div>
+          <div id="kpi-co2-foot" class="kpi-footer text-purple">
+            Ungekapptes Export-CO₂ (Pool): -- t CO₂
+          </div>
+        </div>
+
+        <!-- KPI 5: Storage CO2 Effect (Run A minus Run B) -->
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <span class="kpi-title">5. Speicher-CO₂-Effekt (Lauf A − B)</span>
+              <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+            </div>
+            <div id="kpi-bess-co2-main" class="kpi-main">-- t CO₂</div>
+            <div id="kpi-bess-co2-sub" class="kpi-sub">Verbrauchsbilanz-Differenz (672 QH)</div>
+          </div>
+          <div id="kpi-bess-co2-foot" class="kpi-footer text-emerald">
+            End-SOC-Abweichung: 0,0 MWh
+          </div>
+        </div>
+
+        <!-- KPI 6: Negative Prices & Potential Surplus / Curtailment -->
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <span class="kpi-title">6. Negativpreise &amp; Überschuss</span>
+              <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+            </div>
+            <div id="kpi-neg-main" class="kpi-main">-- QH (-- h)</div>
+            <div id="kpi-neg-sub" class="kpi-sub">Pot. Überschuss (R_mod &lt; 0): -- GWh</div>
+          </div>
+          <div id="kpi-neg-foot" class="kpi-footer text-sky">
+            Δ Abregelung durch Speicher: -- GWh
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =====================================================================
+           4. SYNCHRONIZED TIMESTAMP INSPECTOR BAR
+           ===================================================================== -->
+      <div class="inspector-bar">
+        <div>
+          <span style="color:var(--accent-sky); font-weight:700;">● ZEITPUNKT-INSPEKTOR (Hover/Klick):</span>
+          <span id="insp-time" style="color:#fff; font-weight:700; margin-left:6px;">Tag 2 (Di) 12:00 UTC (#145 / 672)</span>
+          <span class="badge badge-synth" style="margin-left:6px;">SYNTHETIC DATA — NOT EVALUATED</span>
+        </div>
+        <div id="insp-values" style="display:flex; flex-wrap:wrap; gap:12px;">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           5. INTERACTIVE CHARTS (672 QUARTER-HOURS, UTC)
+           ===================================================================== -->
+
+      <!-- Chart 1: Residual Load (Domestic vs. Modified after Trade & Storage) -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>Chart 1: Residuallast (GW) — Inländisch (R_dom) vs. Nach Handel &amp; Speicher (R_mod)</span>
+              <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted);">
+              <code>R_mod,t = R_dom,t + P_charge,t − P_discharge,t − Import_t + Export_t</code>. Exporte (<code>Export_t &gt; 0</code>) erhöhen die im Inland zu deckende Last; Importe senken sie. Negative Werte markieren potenziellen Überschuss, keinen direkten Redispatch-Beweis.
+            </p>
+          </div>
+          <div class="legend-row">
+            <span><i class="swatch" style="background:#94a3b8;"></i>Inländisch R_dom (Lauf B)</span>
+            <span><i class="swatch" style="background:#10b981;"></i>Effektiv R_mod (Lauf A)</span>
+            <span><i class="swatch" style="background:rgba(56,189,248,0.35);"></i>Pot. Überschuss (R_mod &lt; 0)</span>
+          </div>
+        </div>
+        <div class="canvas-box">
+          <canvas id="canvas-res"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 2: Storage SOC (MWh & %) — Correct dt=0.25h vs. Buggy dt=1.0h -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>Chart 2: Speicher-SOC (MWh) &amp; Leistung (MW) — Korrektes Integral (dt=0,25h) vs. Legacy-Defekt (dt=1,0h)</span>
+              <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted);">
+              Zeigt den aktiven SOC-Verlauf (Blau) im direkten Vergleich zur fehlerhaften 1,0h-Integration (Rot gestrichelt) sowie das physikalische Integral <code>SOC_start + Σ(η_c·P_c·0,25 − P_d·0,25/η_d)</code> (Grün gepunktet). Im Legacy-Modus klaffen roter SOC und grünes physikalisches Integral um das SOC-Residuum auseinander.
+            </p>
+          </div>
+          <div class="legend-row">
+            <span><i class="swatch" style="background:#38bdf8;"></i>Aktiver SOC (MWh)</span>
+            <span><i class="swatch" style="background:#10b981;"></i>Physikalisches Integral (dt=0,25h)</span>
+            <span><i class="swatch" style="background:#f43f5e;"></i>Vergleich: 4x-Defekt (dt=1,0h)</span>
+          </div>
+        </div>
+        <div class="canvas-box">
+          <canvas id="canvas-soc"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 3: Exogenous Cross-Border Flows (Import vs. Export) & Price vs. CO2 Import Consistency -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>Chart 3: Grenzüberschreitender Netto-Fahrplan (cbpf: Import &gt; 0, Export &lt; 0) vs. Preiswirksamer Import</span>
+              <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted);">
+              Im konsistenten Modus (Preset 1) stimmen der in der CO₂-Bilanz verwendete Import und der in der Preisbildung (Residuallast) wirksame Import exakt überein. Im illustrativen Legacy-Defekt-Modus (Preset 2) weicht die abgerufene Leistung des synthetischen 15-GW-Merit-Order-Blocks (Rot gestrichelt) massiv vom physischen cbpf-Fluss ab.
+            </p>
+          </div>
+          <div class="legend-row">
+            <span><i class="swatch" style="background:rgba(45,212,191,0.45);"></i>Physischer Import (Flow &gt; 0)</span>
+            <span><i class="swatch" style="background:rgba(245,158,11,0.45);"></i>Physischer Export (Flow &lt; 0)</span>
+            <span><i class="swatch" style="background:#f43f5e;"></i>Preiswirksamer Import im 15-GW-Block (Legacy)</span>
+          </div>
+        </div>
+        <div class="canvas-box">
+          <canvas id="canvas-flow"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 4A & 4B: Wholesale Price (Run A vs Run B) & Monotonic Merit-Order Stack -->
+      <div class="grid-2">
+        <div class="panel" style="margin-bottom:0;">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">
+                <span>Chart 4A: Börsenpreis (€/MWh) — Lauf A (Mit Speicher) vs. Lauf B (Ohne Speicher)</span>
+                <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+              </div>
+              <p style="font-size:11.5px; color:var(--text-muted);">
+                Vollständiger 672-Punkte-Vergleich auf identischer Handels- und Last-Baseline.
+              </p>
+            </div>
+            <div class="legend-row">
+              <span><i class="swatch" style="background:#64748b;"></i>Lauf B (Ohne Speicher)</span>
+              <span><i class="swatch" style="background:#fbbf24;"></i>Lauf A (Mit Speicher)</span>
+            </div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvas-price"></canvas>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:0;">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">
+                <span>Chart 4B: Illustrativer, nicht SEF-getreuer Stack am Zeitpunkt <span id="mo-step-lbl" class="mono text-sky">#145</span></span>
+                <span class="badge badge-synth">SYNTHETIC — NOT EVALUATED</span>
+              </div>
+              <p style="font-size:11.5px; color:var(--text-muted);">
+                Kernkraft (DE, <code>id: 'nuclear'</code>) = <strong>0,0 GW</strong>. Alle Blockgrenzen sind streng monoton steigend.
+              </p>
+            </div>
+            <div id="mo-clearing-summary" class="mono" style="font-size:11px; color:var(--accent-amber);">
+              Grenzkraftwerk: --
+            </div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvas-mo"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart 5: CO2 Intensity (Production vs. Consumption incl. Exports & Imports) -->
+      <div class="panel" style="margin-top:18px;">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>Chart 5: CO₂-Intensität (g CO₂/kWh) — Inlandserzeugung vs. Pool-/Verbrauchsbilanz (Proportional Mixed-Pool, ungekappt)</span>
+              <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted);">
+              <code>poolIntensity(t) = (CO2_dom(t) + CO2_imp(t)) / (E_dom_gen(t) + E_imp(t))</code>; Exporte werden proportional mit <code>poolIntensity(t)</code> ohne 95-%-Cap und ohne Clamps abgezogen (<code>consIntensity(t) = CO2_cons(t) / E_cons(t)</code>).
+            </p>
+          </div>
+          <div class="legend-row">
+            <span><i class="swatch" style="background:#94a3b8;"></i>Inlands-Erzeugung (prodIntensity, Lauf A)</span>
+            <span><i class="swatch" style="background:#c084fc;"></i>Pool-/Verbrauchsbilanz (consIntensity, Lauf A mit Speicher)</span>
+            <span><i class="swatch" style="background:#475569;"></i>Pool-/Verbrauchsbilanz (Lauf B ohne Speicher)</span>
+          </div>
+        </div>
+        <div class="canvas-box">
+          <canvas id="canvas-co2"></canvas>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =====================================================================
+         TAB 2 (PART A & QUESTIONS 1–6): CRITICAL EVALUATION WITH INLINE TAGS
+         ===================================================================== -->
+    <section id="tab-critique" class="tab-section">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>Teil A: Kritische Bewertung der Ausgangsannahmen &amp; Expliziter Widerspruch</span>
+            <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="color:#fda4af; font-size:14px; margin-bottom:6px;">
+              1. Widerspruch: Fehlende Zeitschritt-Umrechnung (MW → MWh) im 15-Minuten-SOC-Update
+            </h3>
+            <p style="font-size:12.5px; color:var(--text-main);">
+              Im untersuchten Ausgangsmodell wird bei viertelstündlichen Schritten ($\Delta t = 0{,}25\text{ h}$) die Lade-/Entladeleistung $P_t$ (in $\text{MW}$) ohne Faktor $0{,}25\text{ h}$ auf den Speicherstand ($\text{MWh}$) addiert <span class="badge badge-phys">[Physikalisch/Formal: Dimensionsfehler]</span>.
+            </p>
+            <div class="formula-box">
+              SOC_Residual_MWh = (SOC_end - SOC_start) - Σ_t [ η_c · P_chg,t · 0,25h - (P_dis,t · 0,25h) / η_d ]
+            </div>
+            <p style="font-size:12.5px; color:var(--text-muted);">
+              Dadurch wird jede Energiemenge im Speicher um den Faktor 4 überschätzt; die effektive Speicherdauer ($E_{\max}/P_{\max}$) schrumpft auf ein Viertel <span class="badge badge-phys">[Physikalisch/Formal]</span>. Dies erzeugt künstliches SOC-Clipping und verletzt die unabhängige Energieerhaltungsgleichung (siehe Test 5 im Simulator) <span class="badge badge-synth">[Synthetisch verifiziert in Preset 2]</span>.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3 style="color:#fda4af; font-size:14px; margin-bottom:6px;">
+              2. Widerspruch: Inkonsistenz zwischen 15-GW-Importblock (Preis) und cbpf (CO₂)
+            </h3>
+            <p style="font-size:12.5px; color:var(--text-main);">
+              Das Ausgangsmodell nutzt in der Merit-Order einen statischen synthetischen Importblock von $15\text{ GW}$ zur Preisbildung, während die physischen Grenzflüsse (`cbpf`) nur in der CO₂-Bilanz angerechnet werden <span class="badge badge-model">[Modellannahme im Ausgangsmodell]</span>.
+            </p>
+            <p style="font-size:12.5px; color:var(--text-muted); margin-top:6px;">
+              <strong>Warum das widersprüchlich ist:</strong> Erstens weicht die im Preismodell abgerufene Importmenge von der in der CO₂-Rechnung verwendeten Importmenge ab (Verletzung von Test 8) <span class="badge badge-phys">[Physikalisch/Formal: Bilanzbruch]</span>. Zweitens wirkt ein Netto-Export ($\text{Flow}_t < 0$) real als zusätzliche durch inländische Kraftwerke zu deckende Last ($+\text{Export}_t$), während ein statischer Importblock Exporte in der Preisbildung komplett ignoriert <span class="badge badge-emp">[Evidenz: ENTSO-E / SMARD Marktkopplungslogik]</span>.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3 style="color:#fda4af; font-size:14px; margin-bottom:6px;">
+              3. Klarstellung zu Kernkraft (0 MW) &amp; Illustrativem Prüf-Stack
+            </h3>
+            <p style="font-size:12.5px; color:var(--text-main);">
+              Die letzten drei deutschen Kernkraftwerke (Isar 2, Emsland, Neckarwestheim 2) wurden am 15. April 2023 endgültig abgeschaltet; seitdem beträgt die aktive inländische Kernkraftkapazität exakt $0\text{ MW}$ <span class="badge badge-emp">[Evidenz: Bundesnetzagentur / SMARD.de]</span>.
+            </p>
+            <p style="font-size:12.5px; color:var(--text-muted); margin-top:6px;">
+              Im vorliegenden Simulator ist der Block <code>id: 'nuclear'</code> strikt mit <strong>0,0 GW (0 MW)</strong> hinterlegt und wird in Test 3 automatisiert geprüft. Da für die übrigen Kraftwerksblöcke keine proprietären Parameter übernommen wurden, ist der gesamte Kraftwerkspark explizit als <strong>illustrativer, nicht SEF-getreuer Stack (Synthetisches Prüfszenario)</strong> gekennzeichnet <span class="badge badge-model">[Methodische Transparenz]</span>.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3 style="color:#fda4af; font-size:14px; margin-bottom:6px;">
+              4. Widerspruch: Negativer Residual ≠ Nachgewiesene Abregelung &amp; CO₂-Exportkonvention
+            </h3>
+            <p style="font-size:12.5px; color:var(--text-main);">
+              Eine negative inländische Residuallast ($R_{\text{dom},t} < 0$) zeigt lediglich einen bilanziellen Überschuss vor Flexibilitäten an <span class="badge badge-phys">[Physikalisch/Formal]</span>. Reale Abregelung in Deutschland entsteht überwiegend durch interne Nord-Süd-Netzengpässe (Redispatch) <span class="badge badge-emp">[Evidenz: BNetzA]</span>.
+            </p>
+            <p style="font-size:12.5px; color:var(--text-muted); margin-top:6px;">
+              <strong>CO₂-Exportbilanz (Proportional Mixed-Pool Convention):</strong> Für die Verbrauchsbilanz bilden Inlandserzeugung und Importe einen gemeinsamen Pool ($E_{\text{pool},t} = E_{\text{dom,gen},t} + E_{\text{imp},t}$) mit $\text{poolIntensity}_t = \text{CO2}_{\text{pool},t} / E_{\text{pool},t}$. Exporte führen anteilig $\text{CO2}_{\text{exp},t} = E_{\text{exp},t} \cdot \text{poolIntensity}_t$ ohne künstliche 95-%-Kappung und ohne verdeckende Clamps aus dem Bilanzkreis ab <span class="badge badge-phys">[Formale Bilanzidentität, Test 9]</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SYSTEMATIC ANSWERS TO QUESTIONS 1 TO 6 -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>Systematische Beantwortung der Fragen 1 bis 6 (Mit expliziter Evidenz-Kennzeichnung)</span>
+            <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4 style="color:var(--accent-sky); margin-bottom:6px;">Frage 1: Physikalische Wirkung auf Residuallast, Merit-Order, Negativpreise, Curtailment &amp; CO₂</h4>
+            <ul class="prose-list">
+              <li><strong>Residuallast &amp; Energieerhaltung:</strong> Für jedes 15-Minuten-Intervall gilt $R_{\text{mod},t} = R_{\text{dom},t} + P_{\text{chg},t} - P_{\text{dis},t} - \text{Import}_t + \text{Export}_t$ <span class="badge badge-phys">[Physikalisch/Formal]</span>. Ein Speicher ist kein Erzeuger, sondern eine intertemporale Lastverschiebung mit Netto-Energieverlust $\text{Losses}_{\text{MWh}} = (1-\eta_c)E_{\text{chg,AC}} + (\eta_d^{-1}-1)E_{\text{dis,AC}} > 0$ <span class="badge badge-phys">[Physikalisch/Formal]</span>.</li>
+              <li><strong>Merit-Order &amp; Negativpreise:</strong> Laden bei Überschuss und Exporte verschieben die effektive Nachfrage nach rechts und reduzieren die Häufigkeit negativer Preise; Entladen in Lastspitzen und Importe verdrängen teure Gas-/Peak-Kraftwerke am rechten Rand <span class="badge badge-emp">[Evidenz: EPEX SPOT / SMARD Marktdaten]</span>.</li>
+              <li><strong>CO₂-Wirkung:</strong> Der Netto-CO₂-Effekt eines Speichers ergibt sich ausschließlich aus der Differenz zweier vollständiger Systemläufe (mit vs. ohne Speicher) bei identischem End-SOC ($\text{SOC}_{\text{end}} = \text{SOC}_{\text{start}}$). Lädt ein Speicher Kohlestrom und verdrängt später Gasstrom, steigen die Gesamtemissionen wegen der Wirkungsgradverluste an <span class="badge badge-phys">[Physikalisch/Formal]</span>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h4 style="color:var(--accent-sky); margin-bottom:6px;">Frage 2: Heuristische Szenarien vs. Datengetriebene Modelle vs. Gemeinsame Optimierung</h4>
+            <ul class="prose-list">
+              <li><strong>Heuristische Schwellenwert-Szenarien (im Simulator implementiert):</strong> Transparent und schnell berechenbar, berücksichtigen aber ohne Zusatzbedingungen weder die Wirkungsgradhürde ($\eta_c \cdot \eta_d$) noch Preis-Kannibalisierung <span class="badge badge-model">[Modellannahme / Im Simulator aktiv]</span>.</li>
+              <li><strong>Datengetriebene Modelle (nicht implementiert, theoretische Abgrenzung):</strong> Lernen historische Korrelationen, versagen jedoch kausal bei Strukturbrüchen (z. B. starker BESS-Zubau oder Wegfall von Kraftwerksblöcken) und leiden unter Simultaneitätsbias, wenn realisierte Grenzflüsse als Input genutzt werden <span class="badge badge-emp">[Evidenz: Ökonometrische Strommarktliteratur]</span>.</li>
+              <li><strong>Gemeinsame Optimierung / LP-Ko-Optimierung (nicht implementiert, theoretische Abgrenzung):</strong> Löst Speicher-SOC und Grenzaustausch simultan unter Nebenbedingungen, überschätzt aber bei perfekter 168-Stunden-Voraussicht (Perfect Foresight) die reale Arbitragewirkung <span class="badge badge-model">[Theoretische Modellabgrenzung]</span>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h4 style="color:var(--accent-sky); margin-bottom:6px;">Frage 3: Benötigte Daten für Flüsse, Netze, Speicher, Wirkungsgrade &amp; Importemissionen</h4>
+            <ul class="prose-list">
+              <li><strong>Grenzflüsse &amp; Netze:</strong> Trennung zwischen kommerziellen Day-Ahead-Fahrplänen (Scheduled Commercial Exchanges) für die Preisbildung und physischen Lastflüssen (`cbpf`) für die CO₂-Bilanz sowie JAO Core-FBMC-Restriktionen (RAM/PTDF) bzw. NTC-Grenzen <span class="badge badge-emp">[Evidenz: ENTSO-E TP / JAO.eu]</span>.</li>
+              <li><strong>Speicher-Stammdaten &amp; Verfügbarkeit:</strong> Installierte Leistung/Kapazität aus dem Marktstammdatenregister (MaStR), bereinigt um Regelleistungsvorhaltung (FCR/aFRR) und ungesteuerte PV-Heimspeicher <span class="badge badge-emp">[Evidenz: MaStR / regelleistung.net]</span> <span class="badge badge-spec">[Spekulation bzgl. Echtzeit-Heimspeicher-Fahrweise]</span>.</li>
+              <li><strong>Wirkungsgrade &amp; Importemissionen:</strong> Getrennte AC-seitige Wirkungsgrade $\eta_{\text{charge}}, \eta_{\text{discharge}}$ sowie zeit- und länderaufgelöste Erzeugungsmixe der Nachbarzonen statt eines konstanten Importfaktors <span class="badge badge-model">[Modellannahme bei festem Importfaktor]</span>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h4 style="color:var(--accent-sky); margin-bottom:6px;">Frage 4: Vermeidung von Doppelzählung, Endogenität und unzulässigen Kausalaussagen</h4>
+            <ul class="prose-list">
+              <li><strong>Keine Doppelzählung:</strong> Grenzflüsse dürfen entweder die Residuallast verschieben ($R_{\text{mod}} = R_{\text{dom}} - \text{Import} + \text{Export}$) oder als Angebotsblock in der Merit-Order stehen – niemals beides zugleich <span class="badge badge-phys">[Physikalisch/Formal]</span>.</li>
+              <li><strong>Keine Endogenität im Prognosebetrieb:</strong> Realisierte `cbpf`-Flüsse sind eine Funktion des Preises und zum Prognosezeitpunkt $t_0$ für die kommenden 7 Tage unbekannt. Als Prognose-Features dürfen nur exogene Treiber (Auslands-Wetter/Lastprognosen, Kraftwerksverfügbarkeiten) verwendet werden <span class="badge badge-phys">[Formale Kausalitätsbedingung]</span>.</li>
+              <li><strong>Saubere Differenzrechnung mit End-SOC-Parität:</strong> Speichereffekte dürfen nur bei $\text{SOC}_{\text{end}} = \text{SOC}_{\text{start}}$ als Differenz (Lauf A minus Lauf B) ausgewiesen werden, da andernfalls Bestandsentnahmen als scheinbare Erzeugung gezählt werden <span class="badge badge-phys">[Physikalisch/Formal: Invariante 3]</span>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h4 style="color:var(--accent-sky); margin-bottom:6px;">Frage 5: Chronologische Holdout- und Ablationsvalidierung ohne Zukunftslecks</h4>
+            <ul class="prose-list">
+              <li><strong>Strikte Point-in-Time-Trennung:</strong> Für einen Wochenhorizont ($H = 672$ Viertelstunden) dürfen zum Prognosezeitpunkt $t_0$ ausschließlich Wetter-, Last- und Verfügbarkeitsprognosen mit Publikationszeitstempel $\le t_0$ verwendet werden <span class="badge badge-phys">[Methodische Invariante]</span>.</li>
+              <li><strong>Rolling Walk-Forward mit 168h-Purge-Gap:</strong> Zwischen Trainingsende und Evaluationsbeginn muss ein Embargo-Abstand von mindestens $672$ Viertelstunden liegen; zufällige Splits (Random K-Fold) sind bei autokorrelierten Zeitreihen unzulässig <span class="badge badge-phys">[Statistische Evidenz]</span>.</li>
+              <li><strong>Ablationsstufen:</strong> (M0) SEF-Baseline mit Bugs → (M1) Fix $\Delta t = 0{,}25\text{ h}$ &amp; $\text{SOC}_{\text{end}}=\text{SOC}_{\text{start}}$ → (M2) Konsistente Handelskopplung ohne 15-GW-Block → (M3) Speicher-Heuristik mit Wirkungsgradschranke <span class="badge badge-model">[Validierungsdesign]</span>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h4 style="color:var(--accent-sky); margin-bottom:6px;">Frage 6: Minimale Verbesserungen (Minimum Viable Fixes) vor komplexer Optimierung</h4>
+            <ul class="prose-list">
+              <li><strong>1. Zeitschritt-Fix ($\Delta t = 0{,}25\text{ h}$):</strong> Sofortige Multiplikation der Leistung mit $0{,}25\text{ h}$ im SOC-Update und Aktivierung des automatisierten Unit-Tests auf $\text{SOC\_Residual\_MWh} = 0$ <span class="badge badge-phys">[Sofort-Fix]</span>.</li>
+              <li><strong>2. Verlust- &amp; End-SOC-Korrektur:</strong> Implementierung der exakten AC-Verlustformel und Erzwingung von $\text{SOC}_{\text{end}} = \text{SOC}_{\text{start}}$ bei Szenariovergleichen <span class="badge badge-phys">[Sofort-Fix]</span>.</li>
+              <li><strong>3. Konsistente Handelsintegration:</strong> Abschaffung der Trennung zwischen 15-GW-Merit-Order-Block und `cbpf`; Verwendung identischer Import- und Exportmengen in Residuallast, Preis und CO₂-Verbrauchsbilanz <span class="badge badge-model">[Sofort-Fix]</span>.</li>
+              <li><strong>4. Monotonie-Sicherung der Merit-Order:</strong> Automatisierter Grenztest über alle Kraftwerksblöcke bei 0,0 GW deutscher Kernkraft <span class="badge badge-phys">[Sofort-Fix]</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 3 (PART B): FORMAL MODELING & VALIDATION CONTRACT
+         ===================================================================== -->
+    <section id="tab-contract" class="tab-section">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>Teil B: Formeller Modellierungs- und Validierungsvertrag (Systemgrenzen &amp; Harte Invarianten)</span>
+            <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="color:var(--accent-emerald); font-size:14px; margin-bottom:8px;">
+              1. Verbindliche Verhaltens-Tests &amp; Laufzeit-Invarianten (Tests 1–9)
+            </h3>
+            <ul class="prose-list mono" style="font-size:11.5px;">
+              <li><strong>TEST-1 &amp; TEST-2 (1-Intervall-Engine-Prüfvektoren):</strong> Echter Aufruf von <code>runSimulationEngine({ steps: 1, dtHours: 0.25 })</code> mit $P_{\text{chg}}=4\text{ MW}, \eta_c=0{,}90 \Rightarrow E_{\text{AC}}=1{,}0\text{ MWh}, \Delta\text{SOC}=+0{,}90\text{ MWh}, \text{Loss}=0{,}10\text{ MWh}$ sowie $P_{\text{dis}}=4\text{ MW}, \eta_d=0{,}80 \Rightarrow E_{\text{AC}}=1{,}0\text{ MWh}, \Delta\text{SOC}=-1{,}25\text{ MWh}, \text{Loss}=0{,}25\text{ MWh}$.</li>
+              <li><strong>TEST-3 (Kernkraft=0 &amp; Stack-Monotonie):</strong> Assertion <code>stack.find(b =&gt; b.id === 'nuclear').capMW === 0</code> und $\text{MC}_{i+1} \ge \text{MC}_i$ über alle Blockgrenzen des illustrativen Stacks.</li>
+              <li><strong>TEST-4 (SOC-/Leistungsgrenzen &amp; Ausschluss):</strong> $\forall t: 0 \le \text{SOC}_t \le E_{\max}$, $0 \le P_{\text{chg},t}, P_{\text{dis},t} \le P_{\max}$ und $P_{\text{chg},t} \cdot P_{\text{dis},t} = 0$.</li>
+              <li><strong>TEST-5 (Unabhängige Speicher-Energiebilanz &amp; SOC-Residuum):</strong> $\text{SOC}_{\text{end}} - \text{SOC}_{\text{start}} - \sum_t (\eta_c P_{\text{chg},t}\Delta t - P_{\text{dis},t}\Delta t/\eta_d) = 0$ sowie $\sum E_{\text{chg,AC}} - \sum E_{\text{dis,AC}} - \Delta\text{SOC} = \sum \text{Losses}_t$.</li>
+              <li><strong>TEST-6 &amp; TEST-7 (End-SOC-Parität &amp; Null-Speicher-Identität):</strong> $|\text{SOC}_{\text{end}} - \text{SOC}_{\text{target}}| < 10^{-4}\text{ MWh}$, $\Delta\text{SOC}=0$ und exakte Übereinstimmung eines Laufs mit $P_{\max}=0, E_{\max}=0$ mit Baseline Lauf B.</li>
+              <li><strong>TEST-8 &amp; TEST-9 (System-Energiebilanz, Handelskonsistenz &amp; Ungekappte CO₂-Poolbilanz):</strong> $\forall t: G_{\text{therm,dom},t} + G_{\text{ren,used},t} + (P_{\text{imp},t} - P_{\text{exp},t}) + (P_{\text{dis},t} - P_{\text{chg},t}) = \text{Load}_t$, identische Handelsmengen in Preis &amp; CO₂ sowie ungekappte Pool-Exportbilanz ohne Clamps.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3 style="color:var(--accent-amber); font-size:14px; margin-bottom:8px;">
+              2. Explizite Modellgrenzen (Verbotene Überinterpretationen)
+            </h3>
+            <ul class="prose-list">
+              <li><strong>Illustrativer, nicht SEF-getreuer Stack:</strong> Alle Kraftwerkskapazitäten, Grenzkostenstufen und Emissionsfaktoren bilden ein synthetisches Prüfszenario und erheben ausdrücklich keinen Anspruch darauf, die exakten Parameter des externen SEF-Ausgangsmodells abzubilden <span class="badge badge-model">[Illustrativer Stack]</span>.</li>
+              <li><strong>Keine empirische Prognosevalidierung im Prototyp:</strong> Alle Zeitreihen und KPIs basieren auf synthetischen Testdaten (<code>SYNTHETIC DATA — NOT EVALUATED</code>) <span class="badge badge-synth">[Synthetisch]</span>.</li>
+              <li><strong>Keine LP-Optimierung &amp; kein Matrix-Flow-Tracing:</strong> Der Simulator implementiert eine <em>regelbasierte Schwellenwert-Heuristik</em> für den Speicher und eine <em>proportionale Mischpool-Konvention (`poolIntensity`)</em> für Exporte ohne künstliche Clamps <span class="badge badge-model">[Methodische Ehrlichkeit]</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 4 (PART D): SOURCES, CLAIM ATTRIBUTION TABLE & OPEN QUESTIONS
+         ===================================================================== -->
+    <section id="tab-sources" class="tab-section">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>Teil D: Explizite Zuordnung von Aussagen, Zahlenwerten, Primärquellen &amp; Offenen Evidenzfragen</span>
+            <span class="badge badge-synth">SYNTHETIC DATA — NOT EVALUATED</span>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; margin-bottom:18px;">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Aussage / Parameter im Modell</th>
+                <th>Verwendeter Zahlenwert / Formel</th>
+                <th>Epistemische Kategorie</th>
+                <th>Zugeordnete Primärquelle / Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Aktive Kernkraftkapazität in Deutschland (<code>id: 'nuclear'</code>)</td>
+                <td class="mono">0,0 GW (0 MW) seit 15.04.2023</td>
+                <td><span class="badge badge-emp">[Empirische Evidenz]</span></td>
+                <td>Bundesnetzagentur / SMARD.de (<a href="https://www.smard.de" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://www.smard.de</a>)</td>
+              </tr>
+              <tr>
+                <td>Zeitschritt-Umrechnung Leistung zu Energie bei 15-Minuten-Auflösung</td>
+                <td class="mono">ΔE [MWh] = P [MW] × 0,25 h</td>
+                <td><span class="badge badge-phys">[Physikalisch / Formal]</span></td>
+                <td>Exakte physikalische Definitionsgleichung (SI-Einheiten / Zeitintegral)</td>
+              </tr>
+              <tr>
+                <td>AC-bezogene Speicherverlustformel</td>
+                <td class="mono">Losses = (1−η_c)·E_chg,AC + (1/η_d−1)·E_dis,AC</td>
+                <td><span class="badge badge-phys">[Physikalisch / Formal]</span></td>
+                <td>Exakte Bilanzidentität zwischen AC-Netzanschlusspunkt und DC-Speicherinhalt</td>
+              </tr>
+              <tr>
+                <td>CO₂-Pool- und Exportbilanz (Proportional Mixed-Pool Convention)</td>
+                <td class="mono">poolIntensity = CO2_pool / E_pool; CO2_exp = E_exp · poolIntensity</td>
+                <td><span class="badge badge-phys">[Formale Bilanzkonvention]</span></td>
+                <td>Ungekappte Massenbilanzidentität ohne 95-%-Cap und ohne Nichtnegativitäts-Clamps</td>
+              </tr>
+              <tr>
+                <td>Physische grenzüberschreitende Lastflüsse (`cbpf`) &amp; Nettostromerzeugung</td>
+                <td class="mono">Endpunkt cbpf (Energy-Charts / ENTSO-E)</td>
+                <td><span class="badge badge-emp">[Empirische Datenquelle]</span></td>
+                <td>Fraunhofer ISE Energy-Charts (<a href="https://energy-charts.info" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://energy-charts.info</a>) &amp; ENTSO-E TP (<a href="https://transparency.entsoe.eu" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://transparency.entsoe.eu</a>)</td>
+              </tr>
+              <tr>
+                <td>Core Day-Ahead Flow-Based Market Coupling (RAM / PTDF)</td>
+                <td class="mono">Zonale Nettokapazitäten &amp; CNEC-Restriktionen</td>
+                <td><span class="badge badge-emp">[Empirische Datenquelle]</span></td>
+                <td>Joint Allocation Office (JAO S.A., <a href="https://www.jao.eu" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://www.jao.eu</a>)</td>
+              </tr>
+              <tr>
+                <td>Installierte Batteriespeicherleistung in Deutschland &amp; FCR/aFRR-Bindung</td>
+                <td class="mono">MaStR-Registerdaten &amp; Regelleistungsmarkt</td>
+                <td><span class="badge badge-emp">[Empirische Datenquelle]</span></td>
+                <td>BNetzA MaStR (<a href="https://www.marktstammdatenregister.de" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://www.marktstammdatenregister.de</a>) &amp; <a href="https://www.regelleistung.net" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://www.regelleistung.net</a></td>
+              </tr>
+              <tr>
+                <td>Illustrativer, nicht SEF-getreuer Stack (Braunkohle 15 GW, Steinkohle 10 GW, Gas 25 GW, Peak 10 GW) &amp; CO₂-Faktoren (1100, 820, 420, 600 g/kWh)</td>
+                <td class="mono">Illustratives Prüfszenario im Simulator</td>
+                <td><span class="badge badge-model">[Illustrativer Prüf-Stack]</span></td>
+                <td>Synthetische Modellannahme (Nicht SEF-getreu; Größenordnungen angelehnt an <a href="https://www.umweltbundesamt.de" target="_blank" rel="noopener noreferrer" style="color:var(--accent-sky);">https://www.umweltbundesamt.de</a>) — <code>NOT EVALUATED</code></td>
+              </tr>
+              <tr>
+                <td>Alle 672-Punkte-Zeitreihen für Last, Wind, Solar, Grenzflüsse, Preise &amp; CO₂ im Dashboard</td>
+                <td class="mono">Deterministischer PRNG-Lauf im Browser</td>
+                <td><span class="badge badge-synth">[Ungeprüft / Synthetisch]</span></td>
+                <td>Rein synthetische Evaluationsumgebung — <code>SYNTHETIC DATA — NOT EVALUATED</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="color:var(--accent-purple); font-size:14px; margin-bottom:6px;">
+            Offene Evidenzfragen (Nicht durch öffentliche Standarddaten gedeckt)
+          </h3>
+          <ul class="prose-list">
+            <li><strong>E-1 (Heimspeicher-Fahrweise):</strong> Es existiert keine öffentliche Echtzeit-Telemetrie darüber, welcher Anteil der dezentralen PV-Heimspeicher netz- bzw. preisdienlich lädt oder bereits vormittags vor Auftreten negativer Börsenpreise vollständig geladen ist <span class="badge badge-spec">[Spekulation / Offene Evidenz]</span>.</li>
+            <li><strong>E-2 (Cross-Market-Aufteilung von Großspeichern):</strong> Der viertelstündliche Anteil der Großspeicherkapazität, der real durch FCR-/aFRR-Regelleistungsbänder blockiert ist und daher nicht für Spotmarkt-Verschiebungen bereitsteht, ist ohne proprietäre Betreiberdaten unbeobachtet <span class="badge badge-spec">[Offene Evidenz]</span>.</li>
+            <li><strong>E-3 (Kraftwerksscharfe Must-Run-Schwellen):</strong> Individuelle Fernwärme-Lieferpflichten (KWK) und Anfahrkosten einzelner Kohle-/Gasblöcke bei negativen Preisen sind nicht öffentlich als zeitvariable Gebotskurven hinterlegt <span class="badge badge-spec">[Offene Evidenz]</span>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       PURE JAVASCRIPT SIMULATION & AUTOMATED UNIT-TEST ENGINE
+       ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------------------------------------------------------
+      // 1. CONSTANTS & ILLUSTRATIVE (NON-SEF) MERIT-ORDER SPECIFICATION
+      // -------------------------------------------------------------------
+      const N_POINTS = 672;       // 7 days * 96 quarter-hours (UTC)
+      const DT_PHYS = 0.25;       // True physical quarter-hour duration in hours
+      const DT_BUGGY = 1.00;      // Defective 1.0 h step factor in legacy defect scenario
+      const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+      // Application State (Default = Preset 1: Corrected Target Model on Illustrative Stack)
+      const state = {
+        presetId: 'target',          // 'target' | 'legacy' | 'stress' | 'custom'
+        seed: 42,
+        dtMode: 'correct',           // 'correct' (0.25h) | 'buggy' (1.00h)
+        pMaxMW: 8000,                // 8.000 MW (8,0 GW)
+        eMaxMWh: 20000,              // 20.000 MWh (20,0 GWh)
+        etaCharge: 0.90,             // AC-to-SOC charging efficiency
+        etaDischarge: 0.90,          // SOC-to-AC discharging efficiency
+        dispatchMode: 'heuristic',   // 'heuristic' | 'disabled'
+        socStartPct: 50,             // 50% of E_max
+        socTargetPct: 50,            // 50% of E_max
+        enforceEndSOC: true,         // Enforce SOC_end == SOC_end_target
+        flowProfile: 'diurnal',      // 'diurnal' | 'const_import' | 'const_export' | 'zero'
+        flowOffsetMW: 0,             // -10.000 MW to +10.000 MW
+        co2ImportFactor: 350,        // g CO2 / kWh
+        tradeCoupling: 'consistent', // 'consistent' | 'legacy_split'
+        hoverIndex: 144,             // Default inspected point: Tuesday 12:00 UTC (#145)
+        baseSeries: null,
+        runA: null,                  // Complete 672-point run WITH storage
+        runB: null,                  // Complete 672-point baseline run WITHOUT storage (P_storage = 0)
+        comparisonBuggySOC: null     // Reference 1.0h buggy trajectory for Chart 2 comparison
+      };
+
+      // Deterministic PRNG (Mulberry32)
+      function createPRNG(seed) {
+        let a = seed >>> 0;
+        return function () {
+          let t = (a += 0x6D2B79F5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function fmtDE(val, decimals = 1) {
+        if (!Number.isFinite(val)) return 'NaN/Verletzung';
+        return Number(val).toLocaleString('de-DE', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 2. SYNTHETIC 672-POINT SERIES GENERATOR (MW, UTC)
+      // -------------------------------------------------------------------
+      function generateSyntheticBaseSeries(seed) {
+        const rand = createPRNG(seed);
+        const timestamps = [];
+        const loadMW = new Float64Array(N_POINTS);
+        const windMW = new Float64Array(N_POINTS);
+        const solarMW = new Float64Array(N_POINTS);
+        const biomassMW = new Float64Array(N_POINTS);
+        const hydroMW = new Float64Array(N_POINTS);
+        const rDomMW = new Float64Array(N_POINTS);
+        const baseDiurnalFlowMW = new Float64Array(N_POINTS);
+
+        const dailySolarScale = [0.95, 1.05, 0.85, 0.45, 0.95, 1.10, 0.90].map(
+          s => s * (0.94 + 0.12 * rand())
+        );
+        const phaseW = rand() * Math.PI * 2;
+        let windNoise = 0;
+
+        for (let i = 0; i < N_POINTS; i++) {
+          const dayIdx = Math.floor(i / 96);
+          const qhInDay = i % 96;
+          const hourUTC = qhInDay * 0.25;
+          const isWeekend = dayIdx >= 5;
+
+          const hh = String(Math.floor(hourUTC)).padStart(2, '0');
+          const mm = String((qhInDay % 4) * 15).padStart(2, '0');
+          timestamps.push({
+            index: i,
+            dayIdx,
+            dayName: DAY_NAMES[dayIdx],
+            hourUTC,
+            label: `Tag ${dayIdx + 1} (${DAY_NAMES[dayIdx]}) ${hh}:${mm} UTC`,
+            shortLabel: `${DAY_NAMES[dayIdx]} ${hh}:${mm}`
+          });
+
+          // Domestic Load (MW): ~45.000 MW night trough to ~70.000 MW peak
+          const morning = 11000 * Math.exp(-Math.pow((hourUTC - 7.5) / 2.5, 2));
+          const midday = 8500 * Math.exp(-Math.pow((hourUTC - 12.5) / 4.0, 2));
+          const evening = 13500 * Math.exp(-Math.pow((hourUTC - 18.25) / 2.8, 2));
+          const wFactor = isWeekend ? (dayIdx === 6 ? 0.80 : 0.85) : 1.00;
+          loadMW[i] = (45500 + morning + midday + evening) * wFactor + (rand() - 0.5) * 600;
+
+          // Solar PV (MW)
+          if (hourUTC >= 4.75 && hourUTC <= 18.75) {
+            const x = (hourUTC - 11.75) / 3.3;
+            solarMW[i] = Math.max(0, 46000 * dailySolarScale[dayIdx] * Math.exp(-x * x * 1.35));
+          } else {
+            solarMW[i] = 0;
+          }
+
+          // Wind (MW)
+          windNoise = 0.86 * windNoise + (rand() - 0.5) * 1400;
+          const synoptic =
+            20500 +
+            13500 * Math.cos((2 * Math.PI * (i - 64)) / 410) +
+            6500 * Math.sin((2 * Math.PI * i) / 180 + phaseW);
+          const lullDay4 = -10500 * Math.exp(-Math.pow((i - 336) / 50, 2));
+          const weekendWind = 11000 * Math.exp(-Math.pow((i - 524) / 45, 2));
+          windMW[i] = Math.max(2500, Math.min(47000, synoptic + lullDay4 + weekendWind + windNoise));
+
+          // Biomass & Run-of-River Hydro (MW)
+          biomassMW[i] = 4400 + 200 * Math.sin((2 * Math.PI * hourUTC) / 24);
+          hydroMW[i] = 2300 + 150 * Math.cos((2 * Math.PI * i) / 280);
+
+          // Exogenous Domestic Residual Load (MW)
+          rDomMW[i] = loadMW[i] - windMW[i] - solarMW[i] - biomassMW[i] - hydroMW[i];
+
+          // Base Diurnal Cross-Border Physical Flow Schedule (cbpf in MW):
+          // Midday Solar Export (< 0 MW), Night/Evening Import (> 0 MW)
+          const solarExportPush = -0.28 * solarMW[i];
+          const windExportPush = -0.15 * (windMW[i] - 20000);
+          const loadImportPull = 0.22 * (loadMW[i] - 52000);
+          baseDiurnalFlowMW[i] = Math.max(
+            -12000,
+            Math.min(12000, 2200 + solarExportPush + windExportPush + loadImportPull)
+          );
+        }
+
+        return {
+          timestamps,
+          loadMW,
+          windMW,
+          solarMW,
+          biomassMW,
+          hydroMW,
+          rDomMW,
+          baseDiurnalFlowMW
+        };
+      }
+
+      // Compute Exogenous Cross-Border Flow Schedule (MW) for step i
+      function getExogenousFlowMW(i, params) {
+        let base = 0;
+        if (params.flowProfile === 'diurnal') {
+          base = params.baseSeries.baseDiurnalFlowMW[i];
+        } else if (params.flowProfile === 'const_import') {
+          base = 4000;
+        } else if (params.flowProfile === 'const_export') {
+          base = -4000;
+        } else if (params.flowProfile === 'zero') {
+          base = 0;
+        }
+        return Math.max(-18000, Math.min(18000, base + params.flowOffsetMW));
+      }
+
+      // -------------------------------------------------------------------
+      // 3. ILLUSTRATIVE (NON-SEF) MERIT-ORDER ENGINE (NUCLEAR DE = 0.0 GW)
+      // -------------------------------------------------------------------
+      /**
+       * Returns the illustrative Merit-Order stack (`id: 'nuclear', capMW: 0`)
+       * and evaluates clearing price, domestic thermal dispatch, and synthetic import dispatch.
+       */
+      function getMeritOrderBlocks(includeLegacy15GWBlock, co2ImportFactor) {
+        const blocks = [
+          {
+            id: 'nuclear',
+            name: 'Kernkraft (DE, abgeschaltet / 0 MW)',
+            capMW: 0, // Strictly 0 MW in Germany; asserted by Behavioral Test 3
+            pStart: 0.0,
+            pEnd: 0.0,
+            ef: 0,
+            color: '#64748b',
+            isDomestic: true
+          },
+          {
+            id: 'lignite',
+            name: 'Braunkohle (Illustrativ)',
+            capMW: 15000, // 15,0 GW
+            pStart: 55.0,
+            pEnd: 75.0,
+            ef: 1100,     // 1100 g/kWh
+            color: '#d97706',
+            isDomestic: true
+          },
+          {
+            id: 'hard_coal',
+            name: 'Steinkohle (Illustrativ)',
+            capMW: 10000, // 10,0 GW
+            pStart: 80.0,
+            pEnd: 100.0,
+            ef: 820,      // 820 g/kWh
+            color: '#94a3b8',
+            isDomestic: true
+          }
+        ];
+
+        if (includeLegacy15GWBlock) {
+          blocks.push({
+            id: 'synth_import',
+            name: 'Synthetischer 15-GW-Importblock (Legacy)',
+            capMW: 15000, // 15,0 GW
+            pStart: 102.0,
+            pEnd: 112.0,  // Strictly monotonic between 100 € (Steinkohle) and 115 € (Erdgas)
+            ef: co2ImportFactor,
+            color: '#a855f7',
+            isDomestic: false
+          });
+        }
+
+        blocks.push(
+          {
+            id: 'natural_gas',
+            name: 'Erdgas GuD/GT (Illustrativ)',
+            capMW: 25000, // 25,0 GW
+            pStart: 115.0,
+            pEnd: 165.0,
+            ef: 420,      // 420 g/kWh
+            color: '#f59e0b',
+            isDomestic: true
+          },
+          {
+            id: 'peak_dsm',
+            name: 'Peak / DSM-Reserve (Illustrativ)',
+            capMW: 10000, // 10,0 GW
+            pStart: 170.0,
+            pEnd: 250.0,
+            ef: 600,      // 600 g/kWh
+            color: '#ef4444',
+            isDomestic: true
+          }
+        );
+
+        return blocks;
+      }
+
+      function evaluateMeritOrderAtMW(demandMW, includeLegacy15GWBlock, co2ImportFactor) {
+        const blocks = getMeritOrderBlocks(includeLegacy15GWBlock, co2ImportFactor);
+
+        // Surplus / Negative Residual Load Regime (demandMW <= 0)
+        // Monotonically increasing from -60 €/MWh at -20.000 MW to 0 €/MWh at 0 MW
+        if (demandMW <= 0) {
+          const price = Math.max(-60.0, demandMW * 0.003);
+          return {
+            price,
+            marginalName: demandMW < -2000 ? 'EE-Überschuss (Negativpreis-Regime)' : 'Erneuerbare (0 €/MWh Grenze)',
+            marginalEF: 0,
+            domThermalGenMW: 0,
+            domThermalEmissionsTonsPerHour: 0,
+            synthImportGenMW: 0,
+            blocks
+          };
+        }
+
+        // Positive Residual Demand Regime (demandMW > 0)
+        let cumMW = 0;
+        let clearingPrice = 250.0;
+        let marginalName = 'Peak / DSM-Reserve (Illustrativ)';
+        let marginalEF = 600;
+        let domThermalGenMW = 0;
+        let domThermalEmissionsTonsPerHour = 0;
+        let synthImportGenMW = 0;
+
+        for (let b = 0; b < blocks.length; b++) {
+          const blk = blocks[b];
+          if (blk.capMW <= 0) continue; // Skip 0 MW Nuclear block in dispatch
+
+          const nextCumMW = cumMW + blk.capMW;
+          if (demandMW > cumMW) {
+            const dispatchedMW = Math.min(blk.capMW, demandMW - cumMW);
+            const frac = dispatchedMW / blk.capMW;
+
+            if (blk.isDomestic) {
+              domThermalGenMW += dispatchedMW;
+              // MW * (g/kWh) * 1e-3 = tons CO2 per hour
+              domThermalEmissionsTonsPerHour += dispatchedMW * blk.ef * 1e-3;
+            } else {
+              synthImportGenMW += dispatchedMW;
+            }
+
+            if (demandMW <= nextCumMW) {
+              clearingPrice = blk.pStart + frac * (blk.pEnd - blk.pStart);
+              marginalName = blk.name;
+              marginalEF = blk.ef;
+            }
+          }
+          cumMW = nextCumMW;
+        }
+
+        // Scarcity slope above total stack capacity
+        if (demandMW > cumMW) {
+          const excessMW = demandMW - cumMW;
+          clearingPrice = 250.0 + excessMW * 0.01;
+          marginalName = 'Knappheit über Peak-Reserve';
+          marginalEF = 600;
+          domThermalGenMW += excessMW;
+          domThermalEmissionsTonsPerHour += excessMW * 600 * 1e-3;
+        }
+
+        return {
+          price: clearingPrice,
+          marginalName,
+          marginalEF,
+          domThermalGenMW,
+          domThermalEmissionsTonsPerHour,
+          synthImportGenMW,
+          blocks
+        };
+      }
+
+      // -------------------------------------------------------------------
+      // 4. CORE SINGLE-INTERVAL BATTERY ENGINE & N-STEP SIMULATION ENGINE
+      // -------------------------------------------------------------------
+      /**
+       * Single-interval battery state update (`stepBatteryInterval`).
+       * Used identically by the 672-step dashboard run AND the 1-interval behavioral unit tests.
+       */
+      function stepBatteryInterval(cfg) {
+        const socStartMWh = cfg.socStartMWh;
+        const pMaxMW = Math.max(0, cfg.pMaxMW);
+        const eMaxMWh = Math.max(0, cfg.eMaxMWh);
+        const etaC = cfg.etaCharge;
+        const etaD = cfg.etaDischarge;
+        const dtPhys = cfg.dtHours !== undefined ? cfg.dtHours : DT_PHYS;
+        const dtSim = cfg.dtBug ? DT_BUGGY : dtPhys;
+
+        // Enforce mutual exclusion on requested commands
+        let reqChgMW = Math.max(0, Math.min(pMaxMW, cfg.pChargeCmdMW || 0));
+        let reqDisMW = Math.max(0, Math.min(pMaxMW, cfg.pDischargeCmdMW || 0));
+        if (reqChgMW > 0 && reqDisMW > 0) {
+          if (reqChgMW >= reqDisMW) {
+            reqChgMW -= reqDisMW;
+            reqDisMW = 0;
+          } else {
+            reqDisMW -= reqChgMW;
+            reqChgMW = 0;
+          }
+        }
+
+        const loBound = cfg.lowerBoundSOC !== undefined ? cfg.lowerBoundSOC : 0;
+        const hiBound = cfg.upperBoundSOC !== undefined ? cfg.upperBoundSOC : eMaxMWh;
+
+        const desiredNextSOC = socStartMWh + (etaC * reqChgMW - reqDisMW / etaD) * dtSim;
+        const clampedSOC = Math.max(loBound, Math.min(hiBound, desiredNextSOC));
+        const deltaSOCSim = clampedSOC - socStartMWh;
+
+        let pChargeMW = 0;
+        let pDischargeMW = 0;
+        let socEndMWh = socStartMWh;
+
+        if (pMaxMW > 0 && eMaxMWh > 0) {
+          if (deltaSOCSim > 1e-12) {
+            pChargeMW = Math.min(pMaxMW, deltaSOCSim / (etaC * dtSim));
+            pDischargeMW = 0;
+            socEndMWh = socStartMWh + pChargeMW * etaC * dtSim;
+          } else if (deltaSOCSim < -1e-12) {
+            pChargeMW = 0;
+            pDischargeMW = Math.min(pMaxMW, (-deltaSOCSim * etaD) / dtSim);
+            socEndMWh = socStartMWh - (pDischargeMW / etaD) * dtSim;
+          }
+        }
+
+        // Physical AC energy quantities (always integrated with physical dtPhys = 0.25 h)
+        const acChargeMWh = pChargeMW * dtPhys;
+        const acDischargeMWh = pDischargeMW * dtPhys;
+        const physDeltaSOCMWh = etaC * acChargeMWh - acDischargeMWh / etaD;
+        const lossMWh = (1.0 - etaC) * acChargeMWh + (1.0 / etaD - 1.0) * acDischargeMWh;
+        const stepSocResidualMWh = (socEndMWh - socStartMWh) - physDeltaSOCMWh;
+
+        return {
+          socStartMWh,
+          socEndMWh,
+          pChargeMW,
+          pDischargeMW,
+          acChargeMWh,
+          acDischargeMWh,
+          physDeltaSOCMWh,
+          lossMWh,
+          stepSocResidualMWh
+        };
+      }
+
+      /**
+       * Core N-step simulation engine (`runSimulationEngine`).
+       * Executed by both the 672-step interactive UI and the behavioral test suite (including 1-step vectors).
+       */
+      function runSimulationEngine(params, enableStorage, overrideDtHours) {
+        const steps = params.steps !== undefined ? params.steps : N_POINTS;
+        const dtPhys = params.dtHours !== undefined ? params.dtHours : DT_PHYS;
+        const dtBug = overrideDtHours !== undefined
+          ? Math.abs(overrideDtHours - DT_BUGGY) < 1e-6
+          : (params.dtMode === 'buggy');
+
+        const base = params.baseSeries;
+        const pMaxMW = enableStorage && params.dispatchMode !== 'disabled' ? params.pMaxMW : 0;
+        const eMaxMWh = enableStorage && params.dispatchMode !== 'disabled' ? params.eMaxMWh : 0;
+        const etaC = params.etaCharge;
+        const etaD = params.etaDischarge;
+
+        const socStartMWh = params.socStartMWh !== undefined
+          ? params.socStartMWh
+          : (params.socStartPct / 100) * eMaxMWh;
+        const socTargetMWh = params.socTargetMWh !== undefined
+          ? params.socTargetMWh
+          : (params.socTargetPct / 100) * eMaxMWh;
+
+        const includeLegacy15GW = params.tradeCoupling === 'legacy_split';
+        const meritOrderStack = getMeritOrderBlocks(includeLegacy15GW, params.co2ImportFactor);
+
+        // Arrays for N steps
+        const flowMW = new Float64Array(steps);
+        const importPhysMW = new Float64Array(steps);
+        const exportPhysMW = new Float64Array(steps);
+        const rPreStorageMW = new Float64Array(steps);
+
+        for (let i = 0; i < steps; i++) {
+          const f = params.explicitFlowMW !== undefined
+            ? params.explicitFlowMW[i]
+            : getExogenousFlowMW(i, params);
+          flowMW[i] = f;
+          importPhysMW[i] = Math.max(0, f);
+          exportPhysMW[i] = Math.max(0, -f);
+
+          const rDom = base ? base.rDomMW[i] : 30000;
+          if (params.tradeCoupling === 'consistent') {
+            // Consistent mode: Imports reduce domestic residual demand; Exports increase domestic residual demand
+            rPreStorageMW[i] = rDom - importPhysMW[i] + exportPhysMW[i];
+          } else {
+            // Legacy split mode: cbpf is ignored in residual demand (15 GW synthetic block sits in Merit Order instead)
+            rPreStorageMW[i] = rDom;
+          }
+        }
+
+        // Storage Arrays
+        const pChargeMW = new Float64Array(steps);
+        const pDischargeMW = new Float64Array(steps);
+        const acChargeMWhArr = new Float64Array(steps);
+        const acDischargeMWhArr = new Float64Array(steps);
+        const stepLossMWhArr = new Float64Array(steps);
+        const socMWh = new Float64Array(steps);
+        const socPhysIntegralMWh = new Float64Array(steps);
+
+        let currentSOC = socStartMWh;
+        let currentPhysSOC = socStartMWh;
+        let sumEChargeAC_MWh = 0;
+        let sumEDischargeAC_MWh = 0;
+        let sumStepLossesMWh = 0;
+        let sumPhysDeltaSOC_MWh = 0;
+        let maxStepResidualMWh = 0;
+
+        // Precompute daily residual load thresholds for rule-based heuristic when explicitDispatch is not provided
+        const lowThreshArr = new Float64Array(steps);
+        const highThreshArr = new Float64Array(steps);
+        if (!params.explicitDispatch) {
+          const numDays = Math.ceil(steps / 96);
+          for (let day = 0; day < numDays; day++) {
+            const dStart = day * 96;
+            const dEnd = Math.min(steps, dStart + 96);
+            const sortedDayR = [];
+            for (let i = dStart; i < dEnd; i++) sortedDayR.push(rPreStorageMW[i]);
+            sortedDayR.sort((a, b) => a - b);
+            const lo = sortedDayR[Math.floor(sortedDayR.length * 0.28)] || 0;
+            const hi = sortedDayR[Math.floor(sortedDayR.length * 0.72)] || 0;
+            for (let i = dStart; i < dEnd; i++) {
+              lowThreshArr[i] = lo;
+              highThreshArr[i] = hi;
+            }
+          }
+        }
+
+        for (let i = 0; i < steps; i++) {
+          let desiredChgMW = 0;
+          let desiredDisMW = 0;
+
+          if (params.explicitDispatch && params.explicitDispatch[i]) {
+            desiredChgMW = params.explicitDispatch[i].pChargeMW || 0;
+            desiredDisMW = params.explicitDispatch[i].pDischargeMW || 0;
+          } else if (pMaxMW > 0 && eMaxMWh > 0) {
+            const r = rPreStorageMW[i];
+            const lowThreshMW = lowThreshArr[i];
+            const highThreshMW = highThreshArr[i];
+            if (r < lowThreshMW) {
+              const intensity = Math.min(1.0, (lowThreshMW - r + 1500) / 9000);
+              desiredChgMW = pMaxMW * Math.max(0.20, intensity);
+            } else if (r > highThreshMW) {
+              const intensity = Math.min(1.0, (r - highThreshMW + 1500) / 9000);
+              desiredDisMW = pMaxMW * Math.max(0.20, intensity);
+            }
+          }
+
+          let lowerBoundSOC = 0;
+          let upperBoundSOC = eMaxMWh;
+
+          // Backward reachability corridor when enforceEndSOC is active and dtBug is false
+          if (enableStorage && params.enforceEndSOC && pMaxMW > 0 && eMaxMWh > 0 && !dtBug) {
+            const remFutureSteps = (steps - 1) - i;
+            const maxFutureAddMWh = remFutureSteps * (pMaxMW * dtPhys * etaC) * 0.90;
+            const maxFutureRemMWh = remFutureSteps * ((pMaxMW * dtPhys) / etaD) * 0.90;
+            lowerBoundSOC = Math.max(0, socTargetMWh - maxFutureAddMWh);
+            upperBoundSOC = Math.min(eMaxMWh, socTargetMWh + maxFutureRemMWh);
+          }
+
+          const stepOut = stepBatteryInterval({
+            socStartMWh: currentSOC,
+            pChargeCmdMW: desiredChgMW,
+            pDischargeCmdMW: desiredDisMW,
+            pMaxMW,
+            eMaxMWh,
+            etaCharge: etaC,
+            etaDischarge: etaD,
+            dtHours: dtPhys,
+            dtBug,
+            lowerBoundSOC,
+            upperBoundSOC
+          });
+
+          currentSOC = stepOut.socEndMWh;
+          pChargeMW[i] = stepOut.pChargeMW;
+          pDischargeMW[i] = stepOut.pDischargeMW;
+          acChargeMWhArr[i] = stepOut.acChargeMWh;
+          acDischargeMWhArr[i] = stepOut.acDischargeMWh;
+          stepLossMWhArr[i] = stepOut.lossMWh;
+          socMWh[i] = currentSOC;
+
+          sumEChargeAC_MWh += stepOut.acChargeMWh;
+          sumEDischargeAC_MWh += stepOut.acDischargeMWh;
+          sumStepLossesMWh += stepOut.lossMWh;
+          sumPhysDeltaSOC_MWh += stepOut.physDeltaSOCMWh;
+          currentPhysSOC += stepOut.physDeltaSOCMWh;
+          socPhysIntegralMWh[i] = currentPhysSOC;
+
+          const absStepRes = Math.abs(stepOut.stepSocResidualMWh);
+          if (absStepRes > maxStepResidualMWh) maxStepResidualMWh = absStepRes;
+        }
+
+        const socEndMWh = (pMaxMW > 0 && eMaxMWh > 0 && steps > 0) ? socMWh[steps - 1] : socStartMWh;
+
+        // Exact Physical Loss Formula:
+        // Losses_MWh = (1 - eta_charge) * E_charge_AC + (1 / eta_discharge - 1) * E_discharge_AC
+        const lossesMWh =
+          (1.0 - etaC) * sumEChargeAC_MWh + (1.0 / etaD - 1.0) * sumEDischargeAC_MWh;
+
+        // Exact Mathematical SOC Residual:
+        // SOC_Residual_MWh = (SOC_end - SOC_start) - sum_t(eta_charge * P_charge_t * dt - P_discharge_t * dt / eta_discharge)
+        const socResidualMWh = (socEndMWh - socStartMWh) - sumPhysDeltaSOC_MWh;
+
+        // Independent Storage AC-to-DC Energy Balance:
+        // LHS = sum(E_charge_AC) - sum(E_discharge_AC) - (SOC_end - SOC_start)
+        // RHS = sum_t((1 - eta_c)*E_chg_AC,t + (1/eta_d - 1)*E_dis_AC,t)
+        const netACMinusDeltaSOC_MWh = (sumEChargeAC_MWh - sumEDischargeAC_MWh) - (socEndMWh - socStartMWh);
+        const energyBalanceResidualMWh = netACMinusDeltaSOC_MWh - sumStepLossesMWh;
+
+        // Step C: Evaluate Modified Residual Load, Merit-Order Prices, Curtailment, and Uncapped CO2 Pool/Export Balances
+        const rModMW = new Float64Array(steps);
+        const priceEUR = new Float64Array(steps);
+        const marginalCarrier = new Array(steps);
+        const curtailmentMW = new Float64Array(steps);
+        const domThermalGenMWArr = new Float64Array(steps);
+        const usedRenMWArr = new Float64Array(steps);
+        const priceEffectiveImportMW = new Float64Array(steps);
+        const priceEffectiveExportMW = new Float64Array(steps);
+
+        // Uncapped CO2 Pool & Export Arrays
+        const eDomGenMWhArr = new Float64Array(steps);
+        const eImpMWhArr = new Float64Array(steps);
+        const eExpMWhArr = new Float64Array(steps);
+        const ePoolMWhArr = new Float64Array(steps);
+        const eConsMWhArr = new Float64Array(steps);
+        const co2DomTonsArr = new Float64Array(steps);
+        const co2ImpTonsArr = new Float64Array(steps);
+        const co2PoolTonsArr = new Float64Array(steps);
+        const co2ExpTonsArr = new Float64Array(steps);
+        const co2ConsTonsArr = new Float64Array(steps);
+        const co2ProdIntensity = new Float64Array(steps);
+        const co2PoolIntensity = new Float64Array(steps);
+        const co2ConsIntensity = new Float64Array(steps);
+
+        let sumPrice = 0;
+        let minPrice = Infinity;
+        let maxPrice = -Infinity;
+        let negPriceCount = 0;
+        let totalCurtailmentMWh = 0;
+        let totalImportPriceMWh = 0;
+        let totalImportCO2MWh = 0;
+        let totalExportPriceMWh = 0;
+        let totalExportPhysMWh = 0;
+        let totalCO2ProdTons = 0;
+        let totalCO2ConsTons = 0;
+        let totalExportedCO2Tons = 0;
+        let sumCO2ProdIntensity = 0;
+        let sumCO2ConsIntensity = 0;
+        let balanceViolation = false;
+        let balanceViolationCount = 0;
+        let firstViolationReason = '';
+
+        for (let i = 0; i < steps; i++) {
+          // Charging increases residual load; Discharging decreases residual load
+          rModMW[i] = rPreStorageMW[i] + pChargeMW[i] - pDischargeMW[i];
+
+          // Potential Surplus / Curtailment when R_mod < 0
+          if (rModMW[i] < 0) {
+            curtailmentMW[i] = -rModMW[i];
+            totalCurtailmentMWh += curtailmentMW[i] * dtPhys;
+          } else {
+            curtailmentMW[i] = 0;
+          }
+
+          const mo = evaluateMeritOrderAtMW(
+            rModMW[i],
+            includeLegacy15GW,
+            params.co2ImportFactor
+          );
+
+          priceEUR[i] = mo.price;
+          marginalCarrier[i] = mo.marginalName;
+          domThermalGenMWArr[i] = mo.domThermalGenMW;
+
+          sumPrice += mo.price;
+          if (mo.price < minPrice) minPrice = mo.price;
+          if (mo.price > maxPrice) maxPrice = mo.price;
+          if (mo.price < 0) negPriceCount++;
+
+          // Track effective import & export quantities in price formation vs. CO2 accounting
+          if (params.tradeCoupling === 'consistent') {
+            priceEffectiveImportMW[i] = importPhysMW[i];
+            priceEffectiveExportMW[i] = exportPhysMW[i];
+          } else {
+            // In legacy split mode, price formation uses the synthetic 15 GW block dispatch and ignores exports!
+            priceEffectiveImportMW[i] = mo.synthImportGenMW;
+            priceEffectiveExportMW[i] = 0;
+          }
+
+          totalImportPriceMWh += priceEffectiveImportMW[i] * dtPhys;
+          totalImportCO2MWh += importPhysMW[i] * dtPhys;
+          totalExportPriceMWh += priceEffectiveExportMW[i] * dtPhys;
+          totalExportPhysMWh += exportPhysMW[i] * dtPhys;
+
+          // Unclamped Domestic Generation (MW & MWh)
+          const availRenMW = base
+            ? (base.windMW[i] + base.solarMW[i] + base.biomassMW[i] + base.hydroMW[i])
+            : 20000;
+          const usedRenMW = availRenMW - curtailmentMW[i]; // No Math.max(0, ...) clamp!
+          usedRenMWArr[i] = usedRenMW;
+
+          const domGenMW = usedRenMW + mo.domThermalGenMW; // No Math.max(1.0, ...) clamp!
+          const eDomGenMWh = domGenMW * dtPhys;
+          const eImpMWh = importPhysMW[i] * dtPhys;
+          const eExpMWh = exportPhysMW[i] * dtPhys;
+
+          // Uncapped Pool-Intensity Convention (No 95% cap, no non-negativity or denominator clamps!)
+          // E_pool(t) = E_dom_gen(t) + E_imp(t)
+          const ePoolMWh = eDomGenMWh + eImpMWh;
+
+          // CO2_dom(t) & CO2_imp(t) in metric tons CO2
+          const co2DomTons = mo.domThermalEmissionsTonsPerHour * dtPhys;
+          const co2ImpTons = (eImpMWh * params.co2ImportFactor) * 1e-3;
+          const co2PoolTons = co2DomTons + co2ImpTons;
+
+          // Intensities in g CO2 / kWh (= kg CO2 / MWh = tons * 1000 / MWh)
+          const prodInt = (co2DomTons * 1000.0) / eDomGenMWh;
+          const poolInt = (co2PoolTons * 1000.0) / ePoolMWh;
+
+          // CO2_exp(t) = E_exp(t) * poolIntensity(t) * 1e-3 [tons CO2]
+          const co2ExpTons = eExpMWh * poolInt * 1e-3;
+
+          // E_cons(t) = E_pool(t) - E_exp(t)
+          const eConsMWh = ePoolMWh - eExpMWh;
+
+          // CO2_cons(t) = CO2_pool(t) - CO2_exp(t)
+          const co2ConsTons = co2PoolTons - co2ExpTons;
+
+          // consIntensity(t) = CO2_cons(t) / E_cons(t)
+          const consInt = (co2ConsTons * 1000.0) / eConsMWh;
+
+          // Check for any physical/accounting balance violation (never hide with clamps!)
+          if (
+            !Number.isFinite(eDomGenMWh) || eDomGenMWh <= 0 ||
+            !Number.isFinite(ePoolMWh) || ePoolMWh <= 0 ||
+            !Number.isFinite(eConsMWh) || eConsMWh <= 0 ||
+            !Number.isFinite(co2ConsTons) || co2ConsTons < -1e-9 ||
+            !Number.isFinite(prodInt) || !Number.isFinite(poolInt) || !Number.isFinite(consInt)
+          ) {
+            balanceViolation = true;
+            balanceViolationCount++;
+            if (!firstViolationReason) {
+              firstViolationReason = `Schritt #${i + 1}: E_pool=${fmtDE(ePoolMWh, 1)} MWh, E_cons=${fmtDE(eConsMWh, 1)} MWh, CO2_cons=${fmtDE(co2ConsTons, 1)} t`;
+            }
+          }
+
+          eDomGenMWhArr[i] = eDomGenMWh;
+          eImpMWhArr[i] = eImpMWh;
+          eExpMWhArr[i] = eExpMWh;
+          ePoolMWhArr[i] = ePoolMWh;
+          eConsMWhArr[i] = eConsMWh;
+          co2DomTonsArr[i] = co2DomTons;
+          co2ImpTonsArr[i] = co2ImpTons;
+          co2PoolTonsArr[i] = co2PoolTons;
+          co2ExpTonsArr[i] = co2ExpTons;
+          co2ConsTonsArr[i] = co2ConsTons;
+          co2ProdIntensity[i] = prodInt;
+          co2PoolIntensity[i] = poolInt;
+          co2ConsIntensity[i] = consInt;
+
+          totalCO2ProdTons += co2DomTons;
+          totalExportedCO2Tons += co2ExpTons;
+          totalCO2ConsTons += co2ConsTons;
+          sumCO2ProdIntensity += prodInt;
+          sumCO2ConsIntensity += consInt;
+        }
+
+        return {
+          steps,
+          dtPhys,
+          dtBug,
+          pMaxMW,
+          eMaxMWh,
+          meritOrderStack,
+          flowMW,
+          importPhysMW,
+          exportPhysMW,
+          priceEffectiveImportMW,
+          priceEffectiveExportMW,
+          rPreStorageMW,
+          rModMW,
+          pChargeMW,
+          pDischargeMW,
+          acChargeMWhArr,
+          acDischargeMWhArr,
+          stepLossMWhArr,
+          socMWh,
+          socPhysIntegralMWh,
+          socStartMWh,
+          socEndMWh,
+          socTargetMWh,
+          sumEChargeAC_MWh,
+          sumEDischargeAC_MWh,
+          sumStepLossesMWh,
+          sumPhysDeltaSOC_MWh,
+          netACMinusDeltaSOC_MWh,
+          lossesMWh,
+          socResidualMWh,
+          maxStepResidualMWh,
+          energyBalanceResidualMWh,
+          priceEUR,
+          marginalCarrier,
+          curtailmentMW,
+          domThermalGenMWArr,
+          usedRenMWArr,
+          eDomGenMWhArr,
+          eImpMWhArr,
+          eExpMWhArr,
+          ePoolMWhArr,
+          eConsMWhArr,
+          co2DomTonsArr,
+          co2ImpTonsArr,
+          co2PoolTonsArr,
+          co2ExpTonsArr,
+          co2ConsTonsArr,
+          co2ProdIntensity,
+          co2PoolIntensity,
+          co2ConsIntensity,
+          balanceViolation,
+          balanceViolationCount,
+          firstViolationReason,
+          avgPrice: sumPrice / steps,
+          minPrice,
+          maxPrice,
+          negPriceCount,
+          totalCurtailmentMWh,
+          totalImportPriceMWh,
+          totalImportCO2MWh,
+          totalExportPriceMWh,
+          totalExportPhysMWh,
+          totalCO2ProdTons,
+          totalCO2ConsTons,
+          totalExportedCO2Tons,
+          avgCO2ProdIntensity: sumCO2ProdIntensity / steps,
+          avgCO2ConsIntensity: sumCO2ConsIntensity / steps
+        };
+      }
+
+      // -------------------------------------------------------------------
+      // 5. BEHAVIORAL UNIT & INVARIANT TEST SUITE (9 LIVE TESTS)
+      // -------------------------------------------------------------------
+      function evaluateInvariantSuite() {
+        const runA = state.runA;
+        const runB = state.runB;
+        const rows = [];
+
+        // ===============================================================
+        // TEST 1: Behavioral 1-Interval 4 MW Charge Vector via runSimulationEngine
+        // ===============================================================
+        const tv1Out = runSimulationEngine({
+          steps: 1,
+          dtHours: 0.25,
+          dtMode: 'correct',
+          pMaxMW: 8000,
+          eMaxMWh: 20000,
+          etaCharge: 0.90,
+          etaDischarge: 0.80,
+          socStartMWh: 10.0,
+          socTargetMWh: 10.0,
+          enforceEndSOC: false,
+          dispatchMode: 'heuristic',
+          tradeCoupling: 'consistent',
+          co2ImportFactor: 350,
+          explicitFlowMW: [0],
+          explicitDispatch: [{ pChargeMW: 4.0, pDischargeMW: 0.0 }],
+          baseSeries: state.baseSeries
+        }, true);
+
+        const tv1_acChg = tv1Out.sumEChargeAC_MWh;
+        const tv1_dSOC = tv1Out.socEndMWh - tv1Out.socStartMWh;
+        const tv1_loss = tv1Out.lossesMWh;
+        const tv1_pass =
+          Math.abs(tv1_acChg - 1.00) < 1e-9 &&
+          Math.abs(tv1_dSOC - 0.90) < 1e-9 &&
+          Math.abs(tv1_loss - 0.10) < 1e-9 &&
+          Math.abs(tv1Out.socResidualMWh) < 1e-9;
+
+        rows.push({
+          name: 'Test 1: 4-MW-Lade-Prüfvektor (1-Intervall Engine-Lauf)',
+          formula: 'runSimulationEngine(steps=1, dt=0,25h, P_chg=4 MW, η_c=0,90, SOC_start=10 MWh)',
+          expected: 'acCharge = 1,00 MWh | ΔSOC = +0,90 MWh | loss = 0,10 MWh',
+          actual: `acCharge = ${fmtDE(tv1_acChg, 2)} MWh | ΔSOC = +${fmtDE(tv1_dSOC, 2)} MWh | loss = ${fmtDE(tv1_loss, 2)} MWh`,
+          pass: tv1_pass
+        });
+
+        // ===============================================================
+        // TEST 2: Behavioral 1-Interval 4 MW Discharge Vector via runSimulationEngine
+        // ===============================================================
+        const tv2Out = runSimulationEngine({
+          steps: 1,
+          dtHours: 0.25,
+          dtMode: 'correct',
+          pMaxMW: 8000,
+          eMaxMWh: 20000,
+          etaCharge: 0.90,
+          etaDischarge: 0.80,
+          socStartMWh: 10.0,
+          socTargetMWh: 10.0,
+          enforceEndSOC: false,
+          dispatchMode: 'heuristic',
+          tradeCoupling: 'consistent',
+          co2ImportFactor: 350,
+          explicitFlowMW: [0],
+          explicitDispatch: [{ pChargeMW: 0.0, pDischargeMW: 4.0 }],
+          baseSeries: state.baseSeries
+        }, true);
+
+        const tv2_acDis = tv2Out.sumEDischargeAC_MWh;
+        const tv2_dSOC = tv2Out.socEndMWh - tv2Out.socStartMWh;
+        const tv2_loss = tv2Out.lossesMWh;
+        const tv2_pass =
+          Math.abs(tv2_acDis - 1.00) < 1e-9 &&
+          Math.abs(tv2_dSOC - (-1.25)) < 1e-9 &&
+          Math.abs(tv2_loss - 0.25) < 1e-9 &&
+          Math.abs(tv2Out.socResidualMWh) < 1e-9;
+
+        rows.push({
+          name: 'Test 2: 4-MW-Entlade-Prüfvektor (1-Intervall Engine-Lauf)',
+          formula: 'runSimulationEngine(steps=1, dt=0,25h, P_dis=4 MW, η_d=0,80, SOC_start=10 MWh)',
+          expected: 'acDischarge = 1,00 MWh | ΔSOC = −1,25 MWh | loss = 0,25 MWh',
+          actual: `acDischarge = ${fmtDE(tv2_acDis, 2)} MWh | ΔSOC = ${fmtDE(tv2_dSOC, 2)} MWh | loss = ${fmtDE(tv2_loss, 2)} MWh`,
+          pass: tv2_pass
+        });
+
+        // ===============================================================
+        // TEST 3: Nuclear Capacity === 0 MW & Merit-Order Monotonicity
+        // ===============================================================
+        const stack = runA.meritOrderStack;
+        const nuclearBlk = stack.find(b => b.id === 'nuclear');
+        const nuclearCapMW = nuclearBlk ? nuclearBlk.capMW : -1;
+
+        let boundaryViolations = 0;
+        const activeBlocks = stack.filter(b => b.capMW > 0);
+        for (let b = 0; b < activeBlocks.length; b++) {
+          if (activeBlocks[b].pEnd < activeBlocks[b].pStart) boundaryViolations++;
+          if (b > 0 && activeBlocks[b].pStart < activeBlocks[b - 1].pEnd) boundaryViolations++;
+        }
+
+        const includeLegacy15GW = state.tradeCoupling === 'legacy_split';
+        const testPointsMW = [];
+        for (let q = -20000; q <= 85000; q += 200) testPointsMW.push(q);
+        [0, 15000, 25000, 40000, 50000, 60000, 65000, 75000].forEach(b => {
+          testPointsMW.push(b - 0.01, b, b + 0.01);
+        });
+        testPointsMW.sort((a, b) => a - b);
+
+        let maxDownwardJump = 0;
+        let prevP = -Infinity;
+        for (let k = 0; k < testPointsMW.length; k++) {
+          const p = evaluateMeritOrderAtMW(testPointsMW[k], includeLegacy15GW, state.co2ImportFactor).price;
+          if (p < prevP - 1e-9) {
+            maxDownwardJump = Math.max(maxDownwardJump, prevP - p);
+          }
+          prevP = p;
+        }
+        const test3_pass = nuclearCapMW === 0 && boundaryViolations === 0 && maxDownwardJump === 0;
+
+        rows.push({
+          name: 'Test 3: Kernkraft = 0 MW & Stack-Monotonie',
+          formula: "stack.find(b => b.id==='nuclear').capMW === 0 && MC[i+1] >= MC[i]",
+          expected: 'nuclearCapMW = 0 MW | Max. Rückwärtssprung = 0,00 €/MWh',
+          actual: `nuclearCapMW = ${fmtDE(nuclearCapMW, 0)} MW | Rückwärtssprung = ${fmtDE(maxDownwardJump, 4)} €/MWh`,
+          pass: test3_pass
+        });
+
+        // ===============================================================
+        // TEST 4: SOC Bounds, Power Bounds & Mutual Exclusion (672 steps)
+        // ===============================================================
+        let socOutBounds = 0;
+        let pOutBounds = 0;
+        let simChgDisCount = 0;
+        for (let i = 0; i < N_POINTS; i++) {
+          const s = runA.socMWh[i];
+          const pc = runA.pChargeMW[i];
+          const pd = runA.pDischargeMW[i];
+          if (s < -1e-6 || s > runA.eMaxMWh + 1e-6) socOutBounds++;
+          if (pc < -1e-6 || pc > runA.pMaxMW + 1e-6 || pd < -1e-6 || pd > runA.pMaxMW + 1e-6) pOutBounds++;
+          if (pc * pd > 1e-9) simChgDisCount++;
+        }
+        const test4_pass = socOutBounds === 0 && pOutBounds === 0 && simChgDisCount === 0;
+
+        rows.push({
+          name: 'Test 4: SOC-/Leistungsgrenzen & Ausschluss (672 QH)',
+          formula: '0 ≤ SOC(t) ≤ E_max, 0 ≤ P_c,P_d ≤ P_max, P_c(t)·P_d(t) === 0',
+          expected: '0 Grenzverletzungen | 0 simultanes Laden/Entladen',
+          actual: `SOC-Verl.: ${socOutBounds} | P-Verl.: ${pOutBounds} | Simultan (P_c·P_d>0): ${simChgDisCount}`,
+          pass: test4_pass
+        });
+
+        // ===============================================================
+        // TEST 5: Independent Storage Energy Balance & True SOC Residual
+        // ===============================================================
+        // Independently recompute AC-to-DC balance across the 672 intervals
+        let indSumEChg = 0;
+        let indSumEDis = 0;
+        let indSumPhysDeltaSOC = 0;
+        let indSumLosses = 0;
+        for (let i = 0; i < N_POINTS; i++) {
+          const ec = runA.pChargeMW[i] * DT_PHYS;
+          const ed = runA.pDischargeMW[i] * DT_PHYS;
+          indSumEChg += ec;
+          indSumEDis += ed;
+          indSumPhysDeltaSOC += state.etaCharge * ec - ed / state.etaDischarge;
+          indSumLosses += (1.0 - state.etaCharge) * ec + (1.0 / state.etaDischarge - 1.0) * ed;
+        }
+        const trueSocResidual = (runA.socEndMWh - runA.socStartMWh) - indSumPhysDeltaSOC;
+        const lhsNetACMinusDeltaSOC = (indSumEChg - indSumEDis) - (runA.socEndMWh - runA.socStartMWh);
+        const acDcConservationDiff = Math.abs(lhsNetACMinusDeltaSOC - indSumLosses);
+
+        const test5_pass =
+          Math.abs(trueSocResidual) < 1e-6 &&
+          runA.maxStepResidualMWh < 1e-6 &&
+          acDcConservationDiff < 1e-6;
+
+        rows.push({
+          name: 'Test 5: Unabhängige Speicher-Energiebilanz & SOC-Residuum',
+          formula: 'SOC_Res = ΔSOC − Σ(η_c·E_c − E_d/η_d) === 0 && (ΣE_c − ΣE_d − ΔSOC) === ΣLosses',
+          expected: 'SOC_Res = 0,0000 MWh | Bilanz-Diff (LHS−RHS) = 0,0000 MWh',
+          actual: `SOC_Res = ${fmtDE(trueSocResidual, 4)} MWh | LHS−RHS = ${fmtDE(acDcConservationDiff, 4)} MWh`,
+          pass: test5_pass
+        });
+
+        // ===============================================================
+        // TEST 6: End-SOC Target & Baseline Comparability
+        // ===============================================================
+        const diffTargetMWh = Math.abs(runA.socEndMWh - runA.socTargetMWh);
+        const deltaSOCRunA = runA.socEndMWh - runA.socStartMWh;
+        const deltaSOCRunB = runB.socEndMWh - runB.socStartMWh; // 0.0 MWh
+        const test6_pass =
+          state.enforceEndSOC === true &&
+          diffTargetMWh < 1e-4 &&
+          Math.abs(deltaSOCRunA - deltaSOCRunB) < 1e-4;
+
+        rows.push({
+          name: 'Test 6: End-SOC-Ziel & Baseline-Vergleichbarkeit',
+          formula: 'enforceEndSOC === true && |SOC_end − SOC_target| < 1e-4 && ΔSOC_A === ΔSOC_B (0 MWh)',
+          expected: `enforceEndSOC=true | SOC_end = ${fmtDE(runA.socTargetMWh, 1)} MWh | ΔSOC = 0,00 MWh`,
+          actual: `enforce=${state.enforceEndSOC} | SOC_end = ${fmtDE(runA.socEndMWh, 1)} MWh | ΔSOC = ${fmtDE(deltaSOCRunA, 2)} MWh`,
+          pass: test6_pass
+        });
+
+        // ===============================================================
+        // TEST 7: Zero-Storage Identity (Behavioral 672-Step Run with P_max=0, E_max=0)
+        // ===============================================================
+        const zeroStorageRun = runSimulationEngine(
+          Object.assign({}, state, { pMaxMW: 0, eMaxMWh: 0 }),
+          true
+        );
+        let maxPriceDiffZero = 0;
+        let maxRModDiffZero = 0;
+        let maxCO2DiffZero = 0;
+        for (let i = 0; i < N_POINTS; i++) {
+          maxPriceDiffZero = Math.max(maxPriceDiffZero, Math.abs(zeroStorageRun.priceEUR[i] - runB.priceEUR[i]));
+          maxRModDiffZero = Math.max(maxRModDiffZero, Math.abs(zeroStorageRun.rModMW[i] - runB.rModMW[i]));
+          maxCO2DiffZero = Math.max(maxCO2DiffZero, Math.abs(zeroStorageRun.co2ConsIntensity[i] - runB.co2ConsIntensity[i]));
+        }
+        const maxZeroIdentityDiff = Math.max(maxPriceDiffZero, maxRModDiffZero, maxCO2DiffZero);
+        const test7_pass = maxZeroIdentityDiff < 1e-9;
+
+        rows.push({
+          name: 'Test 7: Null-Speicher-Identität (P_max=0, E_max=0 vs. Lauf B)',
+          formula: 'max_t |runSimulationEngine(P=0, E=0) − Baseline_Lauf_B| < 1e-9 (Preis, R_mod, CO₂)',
+          expected: 'Max. Differenz über 672 QH = 0,0000',
+          actual: `Max. Diff (Preis/MW/CO₂) = ${fmtDE(maxZeroIdentityDiff, 6)}`,
+          pass: test7_pass
+        });
+
+        // ===============================================================
+        // TEST 8: Independent System Energy Balance & Trade Consistency (672 steps)
+        // ===============================================================
+        let maxSystemBalanceDiffMW = 0;
+        let maxTradeImportDiffMW = 0;
+        let maxTradeExportDiffMW = 0;
+        for (let i = 0; i < N_POINTS; i++) {
+          // Independent sum: Domestic thermal MO dispatch + utilized renewables + net physical imports + net battery discharge
+          const lhsSupplyMW =
+            runA.domThermalGenMWArr[i] +
+            runA.usedRenMWArr[i] +
+            (runA.importPhysMW[i] - runA.exportPhysMW[i]) +
+            (runA.pDischargeMW[i] - runA.pChargeMW[i]);
+          const rhsLoadMW = state.baseSeries.loadMW[i];
+          maxSystemBalanceDiffMW = Math.max(maxSystemBalanceDiffMW, Math.abs(lhsSupplyMW - rhsLoadMW));
+
+          maxTradeImportDiffMW = Math.max(
+            maxTradeImportDiffMW,
+            Math.abs(runA.priceEffectiveImportMW[i] - runA.importPhysMW[i])
+          );
+          maxTradeExportDiffMW = Math.max(
+            maxTradeExportDiffMW,
+            Math.abs(runA.priceEffectiveExportMW[i] - runA.exportPhysMW[i])
+          );
+        }
+        const totalTradeDiffMWh =
+          Math.abs(runA.totalImportPriceMWh - runA.totalImportCO2MWh) +
+          Math.abs(runA.totalExportPriceMWh - runA.totalExportPhysMWh);
+        const test8_pass =
+          maxSystemBalanceDiffMW < 1e-6 &&
+          maxTradeImportDiffMW < 1e-6 &&
+          maxTradeExportDiffMW < 1e-6;
+
+        rows.push({
+          name: 'Test 8: System-Energiebilanz & Handels-Konsistenz (672 QH)',
+          formula: 'G_therm + G_ren,used + (P_imp − P_exp) + (P_dis − P_chg) === Load(t) && Trade_Preis === Trade_CO2',
+          expected: 'Max. System-Diff = 0,00 MW | Handels-Diff = 0,00 MWh',
+          actual: `Max. System-Diff = ${fmtDE(maxSystemBalanceDiffMW, 2)} MW | Handels-Diff = ${fmtDE(totalTradeDiffMWh, 1)} MWh`,
+          pass: test8_pass
+        });
+
+        // ===============================================================
+        // TEST 9: Uncapped CO2 Pool & Export Balance (No 95% cap, no clamps)
+        // ===============================================================
+        let maxPoolEnergyDiffMWh = 0;
+        let maxPoolCO2DiffTons = 0;
+        let maxIntensityDiff = 0;
+        for (let i = 0; i < N_POINTS; i++) {
+          const eBalance =
+            (runA.eDomGenMWhArr[i] + runA.eImpMWhArr[i]) -
+            (runA.eExpMWhArr[i] + runA.eConsMWhArr[i]);
+          const co2Balance =
+            (runA.co2DomTonsArr[i] + runA.co2ImpTonsArr[i]) -
+            (runA.co2ExpTonsArr[i] + runA.co2ConsTonsArr[i]);
+          const intDiff = Math.abs(runA.co2ConsIntensity[i] - runA.co2PoolIntensity[i]);
+
+          if (Number.isFinite(eBalance)) maxPoolEnergyDiffMWh = Math.max(maxPoolEnergyDiffMWh, Math.abs(eBalance));
+          else maxPoolEnergyDiffMWh = Infinity;
+
+          if (Number.isFinite(co2Balance)) maxPoolCO2DiffTons = Math.max(maxPoolCO2DiffTons, Math.abs(co2Balance));
+          else maxPoolCO2DiffTons = Infinity;
+
+          if (Number.isFinite(intDiff)) maxIntensityDiff = Math.max(maxIntensityDiff, intDiff);
+          else maxIntensityDiff = Infinity;
+        }
+        const test9_pass =
+          !runA.balanceViolation &&
+          runA.balanceViolationCount === 0 &&
+          maxPoolEnergyDiffMWh < 1e-9 &&
+          maxPoolCO2DiffTons < 1e-9 &&
+          maxIntensityDiff < 1e-6;
+
+        rows.push({
+          name: 'Test 9: Ungekappte CO₂-Pool- & Exportbilanz (Ohne Clamps)',
+          formula: 'CO2_dom + CO2_imp === CO2_exp + CO2_cons, E_cons > 0, consInt === poolInt',
+          expected: '0 Verletzungen | ΔCO₂-Bilanz = 0,0000 t | ΔInt = 0,0000 g/kWh',
+          actual: runA.balanceViolation
+            ? `VERLETZUNG (${runA.balanceViolationCount} QH): ${runA.firstViolationReason}`
+            : `0 Verletzungen | ΔCO₂ = ${fmtDE(maxPoolCO2DiffTons, 4)} t | ΔInt = ${fmtDE(maxIntensityDiff, 4)} g/kWh`,
+          pass: test9_pass
+        });
+
+        // Render Table
+        const tbody = document.getElementById('invariant-table-body');
+        let allPass = true;
+        tbody.innerHTML = rows
+          .map(r => {
+            if (!r.pass) allPass = false;
+            const badgeHtml = r.pass
+              ? '<span class="badge badge-pass">PASS ✓</span>'
+              : '<span class="badge badge-fail">FAIL ✗</span>';
+            return `
+              <tr style="background:${r.pass ? 'transparent' : 'rgba(244, 63, 94, 0.08)'};">
+                <td style="font-weight:700; color:#fff;">${r.name}</td>
+                <td class="mono" style="font-size:11px; color:var(--text-muted);">${r.formula}</td>
+                <td class="mono" style="font-size:11px; color:#cbd5e1;">${r.expected}</td>
+                <td class="mono" style="font-size:11px; color:${r.pass ? '#6ee7b7' : '#fda4af'}; font-weight:600;">${r.actual}</td>
+                <td>${badgeHtml}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        const overallBadge = document.getElementById('suite-overall-badge');
+        if (allPass) {
+          overallBadge.className = 'badge badge-pass';
+          overallBadge.textContent = 'ALLE 9 TESTS PASS ✓';
+        } else {
+          const failCount = rows.filter(r => !r.pass).length;
+          overallBadge.className = 'badge badge-fail';
+          overallBadge.textContent = `${failCount} VON 9 TESTS/INVARIANTEN VERLETZT (FAIL ✗)`;
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 6. MASTER SIMULATION ORCHESTRATOR & UI UPDATER
+      // -------------------------------------------------------------------
+      function updateSimulation() {
+        // Run B: Complete 672-point baseline WITHOUT storage (P_storage = 0)
+        state.runB = runSimulationEngine(state, false);
+
+        // Run A: Complete 672-point scenario WITH storage
+        state.runA = runSimulationEngine(state, true);
+
+        // Also compute reference buggy trajectory (dt = 1.00h) so Chart 2 can always show the comparison line
+        state.comparisonBuggySOC = runSimulationEngine(state, true, DT_BUGGY);
+
+        updateUIAndKPIs();
+        evaluateInvariantSuite();
+        renderAllCanvases();
+        updateInspector(state.hoverIndex);
+      }
+
+      function updateUIAndKPIs() {
+        const A = state.runA;
+        const B = state.runB;
+
+        // Update Control Value Labels
+        document.getElementById('lbl-pmax').textContent =
+          `${fmtDE(state.pMaxMW, 0)} MW (${fmtDE(state.pMaxMW / 1000, 1)} GW)`;
+        document.getElementById('lbl-emax').textContent =
+          `${fmtDE(state.eMaxMWh, 0)} MWh (${fmtDE(state.eMaxMWh / 1000, 1)} GWh)`;
+        document.getElementById('lbl-etac').textContent =
+          `${fmtDE(state.etaCharge, 2)} (${Math.round(state.etaCharge * 100)} %)`;
+        document.getElementById('lbl-etad').textContent =
+          `${fmtDE(state.etaDischarge, 2)} (${Math.round(state.etaDischarge * 100)} %)`;
+
+        const etaRT = state.etaCharge * state.etaDischarge * 100;
+        document.getElementById('lbl-etart').textContent =
+          `Round-Trip η_RT = ${fmtDE(etaRT, 1)} % (Regelbasierte Heuristik, keine LP)`;
+
+        const socStartMWh = (state.socStartPct / 100) * state.eMaxMWh;
+        const socTargetMWh = (state.socTargetPct / 100) * state.eMaxMWh;
+        document.getElementById('lbl-soc-start').textContent =
+          `${state.socStartPct} % (${fmtDE(socStartMWh, 0)} MWh)`;
+        document.getElementById('lbl-soc-target').textContent =
+          `${state.socTargetPct} % (${fmtDE(socTargetMWh, 0)} MWh)`;
+
+        const socSumEl = document.getElementById('lbl-soc-summary');
+        socSumEl.textContent =
+          `SOC_start: ${fmtDE(A.socStartMWh, 0)} MWh → SOC_end: ${fmtDE(A.socEndMWh, 0)} MWh`;
+        socSumEl.className =
+          (state.enforceEndSOC && Math.abs(A.socEndMWh - A.socStartMWh) < 1e-3)
+            ? 'kpi-footer text-emerald'
+            : 'kpi-footer text-rose';
+
+        const signOffset = state.flowOffsetMW >= 0 ? '+' : '';
+        document.getElementById('lbl-flow-offset').textContent =
+          `${signOffset}${fmtDE(state.flowOffsetMW, 0)} MW`;
+        document.getElementById('lbl-co2-imp').textContent = `${state.co2ImportFactor} g/kWh`;
+        document.getElementById('lbl-flow-totals').textContent =
+          `Σ Import: ${fmtDE(A.totalImportCO2MWh / 1000, 1)} GWh | Σ Export: ${fmtDE(A.totalExportPhysMWh / 1000, 1)} GWh`;
+
+        const moImportLine = document.getElementById('mo-spec-import-line');
+        const couplingVerdict = document.getElementById('lbl-coupling-verdict');
+        if (state.tradeCoupling === 'consistent') {
+          moImportLine.textContent = '• Synth. Import: 0,0 GW (Deaktiviert, da cbpf aktiv)';
+          moImportLine.style.color = '#94a3b8';
+          couplingVerdict.textContent = '✓ Preis & CO₂ nutzen identische Handelsmengen';
+          couplingVerdict.className = 'kpi-footer text-emerald';
+        } else {
+          moImportLine.textContent = `• Synth. Import: 15,0 GW | 102–112 € | ${state.co2ImportFactor} g (AKTIV)`;
+          moImportLine.style.color = '#fda4af';
+          couplingVerdict.textContent = '✗ Inkonsistent: 15-GW-Block im Preis vs. cbpf im CO₂!';
+          couplingVerdict.className = 'kpi-footer text-rose';
+        }
+
+        // Preset Banner
+        const banner = document.getElementById('active-preset-banner');
+        if (state.presetId === 'target') {
+          banner.style.background = 'rgba(16, 185, 129, 0.1)';
+          banner.style.borderColor = 'rgba(16, 185, 129, 0.45)';
+          banner.style.color = '#6ee7b7';
+          banner.textContent =
+            'AKTIVES PRESET: Preset 1 (Korrigiertes Zielmodell — Illustrativer, nicht SEF-getreuer Stack) | SYNTHETIC DATA — NOT EVALUATED | Kernkraft (DE) = 0,0 GW | dt = 0,25 h | Konsistente Grenzflüsse | SOC_end = SOC_start.';
+        } else if (state.presetId === 'legacy') {
+          banner.style.background = 'rgba(244, 63, 94, 0.12)';
+          banner.style.borderColor = 'rgba(244, 63, 94, 0.55)';
+          banner.style.color = '#fda4af';
+          banner.textContent =
+            'AKTIVES PRESET: Preset 2 (Illustratives Legacy-Defekt-Szenario — Nicht SEF-getreuer Stack) | SYNTHETIC DATA — NOT EVALUATED | Kernkraft (DE) = 0,0 GW | dt = 1,00 h Bug aktiv | 15-GW-Block im Preis vs. cbpf im CO₂.';
+        } else if (state.presetId === 'stress') {
+          banner.style.background = 'rgba(192, 132, 252, 0.12)';
+          banner.style.borderColor = 'rgba(192, 132, 252, 0.55)';
+          banner.style.color = '#d8b4fe';
+          banner.textContent =
+            'AKTIVES PRESET: Preset 3 (Hypothetisches Stresstest-Szenario — Frei erfundenes Extremszenario auf illustrativem Stack) | SYNTHETIC DATA — NOT EVALUATED | 16 GW / 40 GWh Speicher, hoher Export-Offset.';
+        } else {
+          banner.style.background = 'rgba(56, 189, 248, 0.1)';
+          banner.style.borderColor = 'rgba(56, 189, 248, 0.45)';
+          banner.style.color = '#7dd3fc';
+          banner.textContent =
+            'AKTIVER MODUS: Benutzerdefinierte Parameter-Konfiguration (Illustrativer, nicht SEF-getreuer Stack) | SYNTHETIC DATA — NOT EVALUATED | Kernkraft (DE) = 0,0 GW.';
+        }
+
+        // KPI 1: Wholesale Price (Run A vs Run B)
+        const deltaPrice = A.avgPrice - B.avgPrice;
+        document.getElementById('kpi-price-main').textContent = `${fmtDE(A.avgPrice, 2)} €/MWh`;
+        document.getElementById('kpi-price-sub').textContent =
+          `Ohne Speicher (Lauf B): ${fmtDE(B.avgPrice, 2)} €/MWh`;
+        document.getElementById('kpi-price-foot').textContent =
+          `Δ Speichereffekt (A − B): ${deltaPrice >= 0 ? '+' : ''}${fmtDE(deltaPrice, 2)} €/MWh`;
+
+        // KPI 2: True Mathematical SOC Residual
+        const resEl = document.getElementById('kpi-soc-res-main');
+        const resFoot = document.getElementById('kpi-soc-res-foot');
+        resEl.textContent = `${fmtDE(A.socResidualMWh, 4)} MWh`;
+        if (Math.abs(A.socResidualMWh) < 1e-6 && A.maxStepResidualMWh < 1e-6) {
+          resEl.className = 'kpi-main text-emerald';
+          resFoot.className = 'kpi-footer text-emerald';
+          resFoot.textContent = `✓ Exakt 0,0000 MWh (dt = 0,25 h konsistent)`;
+        } else {
+          resEl.className = 'kpi-main text-rose';
+          resFoot.className = 'kpi-footer text-rose';
+          resFoot.textContent = `✗ 4x-Integrationsfehler! Max-Step: ${fmtDE(A.maxStepResidualMWh, 1)} MWh`;
+        }
+
+        // KPI 3: Physical Storage Losses
+        document.getElementById('kpi-loss-main').textContent = `${fmtDE(A.lossesMWh, 1)} MWh`;
+        document.getElementById('kpi-loss-foot').textContent =
+          `E_chg_AC: ${fmtDE(A.sumEChargeAC_MWh, 0)} MWh | E_dis_AC: ${fmtDE(A.sumEDischargeAC_MWh, 0)} MWh`;
+
+        // KPI 4: CO2 Intensity (Uncapped Pool / Consumption Balance)
+        const co2MainEl = document.getElementById('kpi-co2-main');
+        const co2FootEl = document.getElementById('kpi-co2-foot');
+        if (A.balanceViolation) {
+          co2MainEl.textContent = `FAIL (${A.balanceViolationCount} QH)`;
+          co2MainEl.className = 'kpi-main text-rose';
+          co2FootEl.className = 'kpi-footer text-rose';
+          co2FootEl.textContent = `✗ Bilanzverletzung: ${A.firstViolationReason}`;
+        } else {
+          co2MainEl.textContent = `${fmtDE(A.avgCO2ConsIntensity, 1)} g/kWh`;
+          co2MainEl.className = 'kpi-main';
+          co2FootEl.className = 'kpi-footer text-purple';
+          co2FootEl.textContent =
+            `Export-CO₂ (poolIntensity): ${fmtDE(A.totalExportedCO2Tons, 0)} t CO₂ (${fmtDE(A.totalExportPhysMWh / 1000, 1)} GWh)`;
+        }
+        document.getElementById('kpi-co2-sub').textContent =
+          `Inlands-Erzeugung (Lauf A): ${fmtDE(A.avgCO2ProdIntensity, 1)} g/kWh`;
+
+        // KPI 5: Storage CO2 Effect (Full Run A minus Run B difference)
+        const deltaCO2ConsTons = A.totalCO2ConsTons - B.totalCO2ConsTons;
+        const deltaCO2ProdTons = A.totalCO2ProdTons - B.totalCO2ProdTons;
+        const bessCo2El = document.getElementById('kpi-bess-co2-main');
+        bessCo2El.textContent =
+          `${deltaCO2ConsTons >= 0 ? '+' : ''}${fmtDE(deltaCO2ConsTons, 0)} t CO₂`;
+        bessCo2El.className =
+          deltaCO2ConsTons <= 0 ? 'kpi-main text-emerald' : 'kpi-main text-amber';
+        document.getElementById('kpi-bess-co2-sub').textContent =
+          `Inlands-Erzeugung (A − B): ${deltaCO2ProdTons >= 0 ? '+' : ''}${fmtDE(deltaCO2ProdTons, 0)} t CO₂`;
+
+        const endDiff = A.socEndMWh - A.socStartMWh;
+        const targetDiff = A.socEndMWh - A.socTargetMWh;
+        const bessCo2Foot = document.getElementById('kpi-bess-co2-foot');
+        if (state.enforceEndSOC && Math.abs(endDiff) < 1e-3 && Math.abs(targetDiff) < 1e-3) {
+          bessCo2Foot.className = 'kpi-footer text-emerald';
+          bessCo2Foot.textContent = `✓ Fairer Vergleich (SOC_end − SOC_start = 0,0 MWh)`;
+        } else {
+          bessCo2Foot.className = 'kpi-footer text-rose';
+          bessCo2Foot.textContent = `✗ Invariante 6 verletzt (ΔSOC = ${fmtDE(endDiff, 1)} MWh, enforce=${state.enforceEndSOC})`;
+        }
+
+        // KPI 6: Negative Prices & Surplus / Curtailment
+        const deltaCurtailGWh = (A.totalCurtailmentMWh - B.totalCurtailmentMWh) / 1000;
+        document.getElementById('kpi-neg-main').textContent =
+          `${A.negPriceCount} QH (${fmtDE(A.negPriceCount * 0.25, 2)} h)`;
+        document.getElementById('kpi-neg-sub').textContent =
+          `Pot. Überschuss (Lauf A): ${fmtDE(A.totalCurtailmentMWh / 1000, 2)} GWh`;
+        document.getElementById('kpi-neg-foot').textContent =
+          `Δ Überschuss (A − B): ${deltaCurtailGWh >= 0 ? '+' : ''}${fmtDE(deltaCurtailGWh, 2)} GWh`;
+      }
+
+      // -------------------------------------------------------------------
+      // 7. TIMESTAMP INSPECTOR UPDATER
+      // -------------------------------------------------------------------
+      function updateInspector(idx) {
+        const i = Math.max(0, Math.min(N_POINTS - 1, idx));
+        const ts = state.baseSeries.timestamps[i];
+        const A = state.runA;
+        const B = state.runB;
+
+        document.getElementById('insp-time').textContent =
+          `${ts.label} (#${i + 1} / ${N_POINTS})`;
+        document.getElementById('mo-step-lbl').textContent =
+          `${ts.shortLabel} (#${i + 1})`;
+
+        document.getElementById('insp-values').innerHTML = `
+          <span>R_dom: <strong class="text-sky">${fmtDE(state.baseSeries.rDomMW[i] / 1000, 2)} GW</strong></span>
+          <span>R_mod (A): <strong class="text-emerald">${fmtDE(A.rModMW[i] / 1000, 2)} GW</strong></span>
+          <span>P_chg/dis: <strong class="text-amber">${fmtDE((A.pDischargeMW[i] - A.pChargeMW[i]), 0)} MW</strong></span>
+          <span>SOC: <strong class="text-sky">${fmtDE(A.socMWh[i], 0)} MWh</strong></span>
+          <span>cbpf-Fluss: <strong class="text-amber">${fmtDE(A.flowMW[i], 0)} MW</strong></span>
+          <span>Preis (A | B): <strong>${fmtDE(A.priceEUR[i], 1)} | ${fmtDE(B.priceEUR[i], 1)} €/MWh</strong></span>
+          <span>CO₂ Verbr. (A): <strong class="text-purple">${Math.round(A.co2ConsIntensity[i])} g/kWh</strong></span>
+        `;
+
+        drawCanvasMO(i);
+      }
+
+      // -------------------------------------------------------------------
+      // 8. HTML5 CANVAS RENDERING ENGINE (ZERO EXTERNAL LIBRARIES)
+      // -------------------------------------------------------------------
+      function prepareCanvas(id) {
+        const canvas = document.getElementById(id);
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(280, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(150, Math.floor(rect.height * dpr));
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        return { ctx, w: rect.width, h: rect.height };
+      }
+
+      function drawAxesAndDayGrid(ctx, pad, plotW, plotH, yMin, yMax, yStep, unit) {
+        ctx.save();
+        ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = '#94a3b8';
+
+        const startTick = Math.ceil(yMin / yStep) * yStep;
+        for (let v = startTick; v <= yMax; v += yStep) {
+          const y = pad.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.strokeStyle = Math.abs(v) < 1e-6 ? '#475569' : '#1e293b';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${v}${unit}`, pad.left - 6, y);
+        }
+
+        for (let d = 0; d <= 7; d++) {
+          const x = pad.left + (d / 7) * plotW;
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, pad.top + plotH);
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+
+          if (d < 7) {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`Tag ${d + 1} (${DAY_NAMES[d]})`, x + plotW / 14, pad.top + plotH + 5);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawHoverLine(ctx, pad, plotW, plotH, idx) {
+        const x = pad.left + (idx / (N_POINTS - 1)) * plotW;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.2;
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, pad.top + plotH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Chart 1: Residual Load (GW)
+      function drawCanvasResidual() {
+        const { ctx, w, h } = prepareCanvas('canvas-res');
+        ctx.clearRect(0, 0, w, h);
+        const pad = { top: 12, right: 16, bottom: 24, left: 54 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const yMin = -25;
+        const yMax = 75;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = gw => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, gw)) - yMin) / (yMax - yMin)) * plotH;
+        const yZero = mapY(0);
+
+        drawAxesAndDayGrid(ctx, pad, plotW, plotH, yMin, yMax, 25, ' GW');
+
+        const A = state.runA;
+        const base = state.baseSeries;
+
+        // Shaded Potential Surplus (R_mod < 0)
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          const gw = A.rModMW[i] / 1000;
+          ctx.lineTo(mapX(i), gw < 0 ? mapY(gw) : yZero);
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Domestic Residual Load R_dom
+        ctx.beginPath();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(base.rDomMW[i] / 1000);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Modified Residual Load R_mod (Run A)
+        ctx.beginPath();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.7;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.rModMW[i] / 1000);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawHoverLine(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // Chart 2: Storage SOC (MWh) — Active vs. Physical Integral vs. Buggy dt=1.0h
+      function drawCanvasSOC() {
+        const { ctx, w, h } = prepareCanvas('canvas-soc');
+        ctx.clearRect(0, 0, w, h);
+        const pad = { top: 12, right: 16, bottom: 24, left: 64 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const eMax = Math.max(2000, state.eMaxMWh);
+        const yMin = 0;
+        const yMax = eMax;
+        const yStep = Math.max(1000, Math.round(eMax / 4 / 1000) * 1000);
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = mwh => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, mwh)) - yMin) / (yMax - yMin)) * plotH;
+
+        drawAxesAndDayGrid(ctx, pad, plotW, plotH, yMin, yMax, yStep, ' MWh');
+
+        const A = state.runA;
+        const bug = state.comparisonBuggySOC;
+
+        // 1. Reference Buggy Trajectory (dt = 1.0 h) in dashed Rose
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(bug.socMWh[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Active SOC Trajectory (Sky Blue)
+        ctx.beginPath();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.0;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.socMWh[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 3. True Physical Integral Trajectory (dt = 0.25 h) in dotted Emerald
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.socPhysIntegralMWh[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        drawHoverLine(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // Chart 3: Cross-Border Flows (MW) & Price-Effective Import
+      function drawCanvasFlow() {
+        const { ctx, w, h } = prepareCanvas('canvas-flow');
+        ctx.clearRect(0, 0, w, h);
+        const pad = { top: 12, right: 16, bottom: 24, left: 60 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const yMin = -18;
+        const yMax = 18;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = gw => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, gw)) - yMin) / (yMax - yMin)) * plotH;
+        const yZero = mapY(0);
+
+        drawAxesAndDayGrid(ctx, pad, plotW, plotH, yMin, yMax, 6, ' GW');
+
+        const A = state.runA;
+
+        // Import Area (Flow > 0)
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), mapY(A.importPhysMW[i] / 1000));
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Export Area (Flow < 0)
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), yZero);
+        for (let i = 0; i < N_POINTS; i++) {
+          ctx.lineTo(mapX(i), mapY(-A.exportPhysMW[i] / 1000));
+        }
+        ctx.lineTo(mapX(N_POINTS - 1), yZero);
+        ctx.closePath();
+        ctx.fill();
+
+        // Net Physical Flow Line
+        ctx.beginPath();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.flowMW[i] / 1000);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Price-Effective Import Line (shows discrepancy in Legacy mode!)
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.priceEffectiveImportMW[i] / 1000);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        drawHoverLine(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // Chart 4A: Price Series (Run A vs Run B)
+      function drawCanvasPrice() {
+        const { ctx, w, h } = prepareCanvas('canvas-price');
+        ctx.clearRect(0, 0, w, h);
+        const pad = { top: 12, right: 16, bottom: 24, left: 54 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const yMin = -60;
+        const yMax = 260;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = p => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, p)) - yMin) / (yMax - yMin)) * plotH;
+
+        drawAxesAndDayGrid(ctx, pad, plotW, plotH, yMin, yMax, 50, ' €');
+
+        const A = state.runA;
+        const B = state.runB;
+
+        // Run B (Baseline without storage)
+        ctx.beginPath();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(B.priceEUR[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Run A (Scenario with storage)
+        ctx.beginPath();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.priceEUR[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawHoverLine(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      // Chart 4B: Monotonic Merit-Order Stack at Step idx
+      function drawCanvasMO(idx) {
+        const { ctx, w, h } = prepareCanvas('canvas-mo');
+        ctx.clearRect(0, 0, w, h);
+        const pad = { top: 12, right: 16, bottom: 24, left: 50 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const includeLegacy15GW = state.tradeCoupling === 'legacy_split';
+        const demandMW = state.runA.rModMW[idx];
+        const mo = evaluateMeritOrderAtMW(demandMW, includeLegacy15GW, state.co2ImportFactor);
+
+        const xMaxGW = 78;
+        const yMin = -60;
+        const yMax = 260;
+        const mapX = gw => pad.left + (Math.max(0, Math.min(xMaxGW, gw)) / xMaxGW) * plotW;
+        const mapY = p => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, p)) - yMin) / (yMax - yMin)) * plotH;
+        const yZero = mapY(0);
+
+        ctx.save();
+        ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = '#94a3b8';
+        for (let p = -50; p <= 250; p += 50) {
+          const y = mapY(p);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.strokeStyle = p === 0 ? '#475569' : '#1e293b';
+          ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${p}€`, pad.left - 5, y);
+        }
+        for (let gw = 0; gw <= 75; gw += 15) {
+          const x = mapX(gw);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`${gw}GW`, x, pad.top + plotH + 5);
+        }
+        ctx.restore();
+
+        // Draw Supply Blocks
+        let cumGW = 0;
+        for (let b = 0; b < mo.blocks.length; b++) {
+          const blk = mo.blocks[b];
+          const capGW = blk.capMW / 1000;
+          if (capGW <= 0) continue; // Nuclear DE = 0.0 GW
+
+          const x0 = mapX(cumGW);
+          const x1 = mapX(cumGW + capGW);
+          const y0 = mapY(blk.pStart);
+          const y1 = mapY(blk.pEnd);
+
+          ctx.save();
+          ctx.fillStyle = blk.color + '44';
+          ctx.strokeStyle = blk.color;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x0, yZero);
+          ctx.lineTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x1, yZero);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          cumGW += capGW;
+        }
+
+        // Demand Line Run B (dashed grey) vs Run A (solid emerald)
+        const xB = mapX(Math.max(0, state.runB.rModMW[idx] / 1000));
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.moveTo(xB, pad.top);
+        ctx.lineTo(xB, pad.top + plotH);
+        ctx.stroke();
+        ctx.restore();
+
+        const xA = mapX(Math.max(0, demandMW / 1000));
+        const yP = mapY(mo.price);
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.0;
+        ctx.moveTo(xA, pad.top);
+        ctx.lineTo(xA, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(xA, yP, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        document.getElementById('mo-clearing-summary').textContent =
+          `${mo.marginalName} | ${fmtDE(mo.price, 1)} €/MWh | ${mo.marginalEF} g/kWh`;
+      }
+
+      // Chart 5: CO2 Intensity (g/kWh)
+      function drawCanvasCO2() {
+        const { ctx, w, h } = prepareCanvas('canvas-co2');
+        ctx.clearRect(0, 0, w, h);
+        const pad = { top: 12, right: 16, bottom: 24, left: 58 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const yMin = 0;
+        const yMax = 1000;
+        const mapX = i => pad.left + (i / (N_POINTS - 1)) * plotW;
+        const mapY = v => pad.top + plotH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH;
+
+        drawAxesAndDayGrid(ctx, pad, plotW, plotH, yMin, yMax, 250, ' g');
+
+        const A = state.runA;
+        const B = state.runB;
+
+        // Run B Consumption CO2 (dashed grey)
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(B.co2ConsIntensity[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Run A Domestic Production CO2
+        ctx.beginPath();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.3;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.co2ProdIntensity[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Run A Consumption CO2 (including imports & export deduction)
+        ctx.beginPath();
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < N_POINTS; i++) {
+          const x = mapX(i);
+          const y = mapY(A.co2ConsIntensity[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawHoverLine(ctx, pad, plotW, plotH, state.hoverIndex);
+      }
+
+      function renderAllCanvases() {
+        drawCanvasResidual();
+        drawCanvasSOC();
+        drawCanvasFlow();
+        drawCanvasPrice();
+        drawCanvasMO(state.hoverIndex);
+        drawCanvasCO2();
+      }
+
+      // -------------------------------------------------------------------
+      // 9. UI EVENT BINDINGS, PRESETS & TAB NAVIGATION
+      // -------------------------------------------------------------------
+      function syncControlsFromState() {
+        document.getElementById('ctrl-dt-mode').value = state.dtMode;
+        document.getElementById('sld-pmax').value = state.pMaxMW;
+        document.getElementById('sld-emax').value = state.eMaxMWh;
+        document.getElementById('sld-etac').value = state.etaCharge;
+        document.getElementById('sld-etad').value = state.etaDischarge;
+        document.getElementById('ctrl-dispatch-mode').value = state.dispatchMode;
+        document.getElementById('sld-soc-start').value = state.socStartPct;
+        document.getElementById('sld-soc-target').value = state.socTargetPct;
+        document.getElementById('chk-enforce-endsoc').checked = state.enforceEndSOC;
+        document.getElementById('ctrl-flow-profile').value = state.flowProfile;
+        document.getElementById('sld-flow-offset').value = state.flowOffsetMW;
+        document.getElementById('sld-co2-imp').value = state.co2ImportFactor;
+        document.getElementById('ctrl-trade-coupling').value = state.tradeCoupling;
+
+        document.getElementById('btn-preset-target').classList.toggle('active-preset', state.presetId === 'target');
+        document.getElementById('btn-preset-legacy').classList.toggle('active-preset', state.presetId === 'legacy');
+        document.getElementById('btn-preset-stress').classList.toggle('active-preset', state.presetId === 'stress');
+      }
+
+      function bindCanvasPointer(canvasId, leftPad, rightPad) {
+        const canvas = document.getElementById(canvasId);
+        const handler = e => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const relX = clientX - rect.left - leftPad;
+          const plotW = Math.max(10, rect.width - leftPad - rightPad);
+          const frac = Math.max(0, Math.min(1, relX / plotW));
+          const idx = Math.round(frac * (N_POINTS - 1));
+          if (idx !== state.hoverIndex) {
+            state.hoverIndex = idx;
+            renderAllCanvases();
+            updateInspector(idx);
+          }
+        };
+        canvas.addEventListener('mousemove', handler);
+        canvas.addEventListener('touchstart', handler, { passive: true });
+        canvas.addEventListener('touchmove', handler, { passive: true });
+      }
+
+      function initApp() {
+        // Tab Switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.getAttribute('data-tab')).classList.add('active');
+            if (btn.getAttribute('data-tab') === 'tab-sim') {
+              renderAllCanvases();
+            }
+          });
+        });
+
+        // Preset 1: Corrected Target Model (SEF-compatible, consistent, dt=0.25h, SOC_end=SOC_start)
+        document.getElementById('btn-preset-target').addEventListener('click', () => {
+          state.presetId = 'target';
+          state.dtMode = 'correct';
+          state.pMaxMW = 8000;
+          state.eMaxMWh = 20000;
+          state.etaCharge = 0.90;
+          state.etaDischarge = 0.90;
+          state.dispatchMode = 'heuristic';
+          state.socStartPct = 50;
+          state.socTargetPct = 50;
+          state.enforceEndSOC = true;
+          state.flowProfile = 'diurnal';
+          state.flowOffsetMW = 0;
+          state.co2ImportFactor = 350;
+          state.tradeCoupling = 'consistent';
+          syncControlsFromState();
+          updateSimulation();
+        });
+
+        // Preset 2: SEF-Ausgangsmodell (Legacy defects active: dt=1.0h Bug, 15 GW block vs cbpf, Nuclear=0 MW)
+        document.getElementById('btn-preset-legacy').addEventListener('click', () => {
+          state.presetId = 'legacy';
+          state.dtMode = 'buggy';
+          state.pMaxMW = 8000;
+          state.eMaxMWh = 20000;
+          state.etaCharge = 0.90;
+          state.etaDischarge = 0.90;
+          state.dispatchMode = 'heuristic';
+          state.socStartPct = 50;
+          state.socTargetPct = 50;
+          state.enforceEndSOC = false;
+          state.flowProfile = 'diurnal';
+          state.flowOffsetMW = 0;
+          state.co2ImportFactor = 350;
+          state.tradeCoupling = 'legacy_split';
+          syncControlsFromState();
+          updateSimulation();
+        });
+
+        // Preset 3: Hypothetical Stress-Test Scenario (Explicitly marked as freely invented extreme scenario)
+        document.getElementById('btn-preset-stress').addEventListener('click', () => {
+          state.presetId = 'stress';
+          state.dtMode = 'correct';
+          state.pMaxMW = 16000;
+          state.eMaxMWh = 40000;
+          state.etaCharge = 0.92;
+          state.etaDischarge = 0.90;
+          state.dispatchMode = 'heuristic';
+          state.socStartPct = 40;
+          state.socTargetPct = 40;
+          state.enforceEndSOC = true;
+          state.flowProfile = 'diurnal';
+          state.flowOffsetMW = -3500;
+          state.co2ImportFactor = 450;
+          state.tradeCoupling = 'consistent';
+          syncControlsFromState();
+          updateSimulation();
+        });
+
+        // Seed Regenerator
+        document.getElementById('btn-new-seed').addEventListener('click', () => {
+          state.seed = ((state.seed * 1664525 + 1013904223) >>> 0) % 10000;
+          document.getElementById('seed-label').textContent = state.seed;
+          state.baseSeries = generateSyntheticBaseSeries(state.seed);
+          updateSimulation();
+        });
+
+        // Individual Controls
+        const markCustom = () => { state.presetId = 'custom'; };
+
+        document.getElementById('ctrl-dt-mode').addEventListener('change', e => {
+          markCustom();
+          state.dtMode = e.target.value;
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-pmax').addEventListener('input', e => {
+          markCustom();
+          state.pMaxMW = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-emax').addEventListener('input', e => {
+          markCustom();
+          state.eMaxMWh = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-etac').addEventListener('input', e => {
+          markCustom();
+          state.etaCharge = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-etad').addEventListener('input', e => {
+          markCustom();
+          state.etaDischarge = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('ctrl-dispatch-mode').addEventListener('change', e => {
+          markCustom();
+          state.dispatchMode = e.target.value;
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-soc-start').addEventListener('input', e => {
+          markCustom();
+          state.socStartPct = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-soc-target').addEventListener('input', e => {
+          markCustom();
+          state.socTargetPct = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('chk-enforce-endsoc').addEventListener('change', e => {
+          markCustom();
+          state.enforceEndSOC = e.target.checked;
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('ctrl-flow-profile').addEventListener('change', e => {
+          markCustom();
+          state.flowProfile = e.target.value;
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-flow-offset').addEventListener('input', e => {
+          markCustom();
+          state.flowOffsetMW = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('sld-co2-imp').addEventListener('input', e => {
+          markCustom();
+          state.co2ImportFactor = parseFloat(e.target.value);
+          syncControlsFromState();
+          updateSimulation();
+        });
+        document.getElementById('ctrl-trade-coupling').addEventListener('change', e => {
+          markCustom();
+          state.tradeCoupling = e.target.value;
+          syncControlsFromState();
+          updateSimulation();
+        });
+
+        // Bind Synchronized Hover on Time-Series Canvases
+        bindCanvasPointer('canvas-res', 54, 16);
+        bindCanvasPointer('canvas-soc', 64, 16);
+        bindCanvasPointer('canvas-flow', 60, 16);
+        bindCanvasPointer('canvas-price', 54, 16);
+        bindCanvasPointer('canvas-co2', 58, 16);
+
+        window.addEventListener('resize', () => {
+          renderAllCanvases();
+        });
+
+        // Initial Boot
+        state.baseSeries = generateSyntheticBaseSeries(state.seed);
+        syncControlsFromState();
+        updateSimulation();
+      }
+
+      window.onload = initApp;
+    })();
+  </script>
+</body>
+</html>
