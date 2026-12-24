@@ -87,6 +87,9 @@ describe('TC-013 weekly exploration', () => {
     expect(screen.getByText(/90 Tage existieren nur in sample_weights/)).toBeInTheDocument();
     expect(screen.getAllByText(/Residuallast = Last/).length).toBeGreaterThan(0);
     expect(screen.getByText(/sechs konfigurierbare Regionen/)).toBeInTheDocument();
+    expect(screen.getByText(/ecmwf_ifs025/)).toBeInTheDocument();
+    expect(screen.getByText(/SEF_OPEN_METEO_MODEL/)).toBeInTheDocument();
+    expect(screen.getByText(/best_match/)).toBeInTheDocument();
     expect(screen.getAllByText(/späteren Holdout/).length).toBeGreaterThan(0);
     expect(screen.getByText(/renewable_analysis/)).toBeInTheDocument();
     expect(screen.getByText(/empirische Residuenquantile/)).toBeInTheDocument();
@@ -135,6 +138,9 @@ describe('TC-013 weekly exploration', () => {
     expect(screen.getByText(/tanh_sat_v1/)).toBeInTheDocument();
     expect(screen.getAllByText(/t \+ 30 min/).length).toBeGreaterThan(0);
     expect(screen.getByText(/production integration remains NO-GO/i)).toBeInTheDocument();
+    expect(screen.getByText(/ecmwf_ifs025/)).toBeInTheDocument();
+    expect(screen.getByText(/SEF_OPEN_METEO_MODEL/)).toBeInTheDocument();
+    expect(screen.getByText(/best_match/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }));
     expect(screen.getAllByText(/kein neuronales Netz/).length).toBeGreaterThan(0);
     expect(screen.getByText(/solar_MW = capacity_mw \/ 1000/)).toBeInTheDocument();
@@ -499,6 +505,91 @@ describe('TC-013 weekly exploration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }));
     expect(screen.getByTestId('exchange-last-estimated-note')).toHaveTextContent(/letzte geschätzte/i);
     expect(screen.getByTestId('exchange-last-estimated-note')).toHaveTextContent(/Energy-Charts/i);
+  });
+
+  it('configures archive charts with dataZoom, contrast colors, >6h gap breaks, 14d default window, and error tooltip', async () => {
+    const targetKeys = ['solar_mw', 'wind_mw', 'biomass_mw', 'hydro_mw', 'load_mw', 'residual_load_mw', 'exchange_ct_kwh', 'co2_g_kwh'];
+    const target_series = Object.fromEntries(
+      targetKeys.map(key => [
+        key,
+        [
+          { ts: '2026-11-10T10:00:00+00:00', predicted: 100, observed: 90, finality_status: 'FINAL' },
+          { ts: '2026-11-28T12:00:00+00:00', predicted: 200, observed: 195, finality_status: 'FINAL' },
+          { ts: '2026-12-02T12:00:00+00:00', predicted: 150, observed: 160, finality_status: 'FINAL' },
+          { ts: '2026-12-02T15:00:00+00:00', predicted: 140, observed: 138, finality_status: 'FINAL' },
+        ],
+      ]),
+    );
+    const archiveSummary = {
+      available: true,
+      total_captures: 4,
+      pending_count: 0,
+      final_count: 4,
+      period_start: '2026-11-10T10:00:00+00:00',
+      period_end: '2026-12-02T15:00:00+00:00',
+      final_metrics: { count: 4, mae_mw: 6.75, bias_mw: 1.75 },
+      target_series,
+      captures: [],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/v1/prospective-archive/summary')) {
+        return { ok: true, json: async () => archiveSummary };
+      }
+      return { ok: true, json: async () => bundle };
+    }));
+
+    render(<App />);
+    await screen.findByTestId('weekly-chart');
+    chartOptions = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Archive & Accuracy' }));
+    await screen.findByRole('heading', { name: 'Prospective Archive & Live Accuracy' });
+
+    const latestCharts = chartOptions.slice(-8);
+    expect(latestCharts).toHaveLength(8);
+    const expectedStartMs = Date.parse('2026-12-02T15:00:00+00:00') - 14 * 24 * 3600 * 1000;
+
+    for (const opt of latestCharts) {
+      expect(Array.isArray(opt.dataZoom)).toBe(true);
+      const inside = opt.dataZoom.find((dz: any) => dz.type === 'inside');
+      const slider = opt.dataZoom.find((dz: any) => dz.type === 'slider');
+      expect(inside).toBeDefined();
+      expect(slider).toBeDefined();
+      expect(slider.bottom).toBe(8);
+      expect(Date.parse(inside.startValue)).toBe(expectedStartMs);
+      expect(Date.parse(slider.startValue)).toBe(expectedStartMs);
+      expect(opt.grid.bottom).toBe(68);
+
+      const predicted = opt.series.find((s: any) => s.name === 'Predicted');
+      const observed = opt.series.find((s: any) => s.name === 'Observed');
+      expect(predicted.lineStyle).toMatchObject({ color: '#ea580c', type: 'dashed', width: 2 });
+      expect(predicted.itemStyle).toMatchObject({ color: '#ea580c' });
+      expect(predicted.showSymbol).toBe(true);
+      expect(predicted.symbolSize).toBe(3);
+
+      expect(observed.lineStyle).toMatchObject({ color: '#0f172a', type: 'solid', width: 2.2 });
+      expect(observed.itemStyle).toMatchObject({ color: '#0f172a' });
+      expect(observed.showSymbol).toBe(true);
+      expect(observed.symbolSize).toBe(4);
+
+      // Two >6h gaps (Nov 10 -> Nov 28, Nov 28 -> Dec 02), one <=6h gap (Dec 02 12:00 -> 15:00)
+      const predNulls = predicted.data.filter((d: any) => d[1] === null);
+      const obsNulls = observed.data.filter((d: any) => d[1] === null);
+      expect(predNulls).toHaveLength(2);
+      expect(obsNulls).toHaveLength(2);
+      expect(predicted.data).toHaveLength(6);
+      expect(observed.data).toHaveLength(6);
+
+      // Tooltip formatter shows timestamp, Predicted, Observed, and Error (Predicted - Observed)
+      expect(typeof opt.tooltip.formatter).toBe('function');
+      const html = opt.tooltip.formatter([
+        { axisValueLabel: '2026-12-02 12:00', seriesName: 'Predicted', value: ['2026-12-02T12:00:00+00:00', 200] },
+        { axisValueLabel: '2026-12-02 12:00', seriesName: 'Observed', value: ['2026-12-02T12:00:00+00:00', 195] },
+      ]);
+      expect(html).toContain('2026-12-02');
+      expect(html).toContain('Predicted');
+      expect(html).toContain('Observed');
+      expect(html).toContain('+5.00');
+    }
   });
 
   it('uses English primary UI, loading state, and toggleable EN/DE help defaulting to English', async () => {

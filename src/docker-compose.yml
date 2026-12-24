@@ -1,6 +1,7 @@
 services:
   backend:
     build: ./backend
+    restart: unless-stopped
     environment:
       SEF_PROFILE: ${SEF_PROFILE:-local}
       SEF_DATA_MODE: ${SEF_DATA_MODE:-fixture}
@@ -20,6 +21,7 @@ services:
       - ${SEF_PROSPECTIVE_ARCHIVE_HOST_DIR:-/home/your-user/sef-prospective-archive}:/app/prospective-archive:ro
   frontend:
     build: ./frontend
+    restart: unless-stopped
     ports: ["${SEF_FRONTEND_BIND:-3000}:80"]
     depends_on: [backend]
 

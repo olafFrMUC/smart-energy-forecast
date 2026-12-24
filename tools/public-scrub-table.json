@@ -1,0 +1,61 @@
+{
+  "replacements": [
+    {
+      "find": "raspberrypi.local",
+      "replace": "raspberrypi.local"
+    },
+    {
+      "find": "your-cloud-host",
+      "replace": "your-cloud-host"
+    },
+    {
+      "find": "your-ssh-key",
+      "replace": "your-ssh-key"
+    },
+    {
+      "find": "your-email",
+      "replace": "your-email"
+    },
+    {
+      "find": "your-github-user",
+      "replace": "your-github-user"
+    },
+    {
+      "find": "your-user",
+      "replace": "your-user"
+    },
+    {
+      "find": "your-city",
+      "replace": "your-city"
+    },
+    {
+      "find": "private-LAN-*",
+      "replace": "private-LAN-*"
+    }
+  ],
+  "exclude_prefixes": [
+    "geminiPrework/",
+    "research/interactive_visual_im_",
+    "var/",
+    "node_modules/",
+    "dist/",
+    "__pycache__/",
+    ".pytest_cache/",
+    ".ruff_cache/",
+    ".mypy_cache/"
+  ],
+  "exclude_patterns": [
+    "graph.html",
+    ".env",
+    "*.db",
+    "*.sqlite"
+  ],
+  "forbidden_regexes": [
+    "192\\.168\\.\\d+\\.\\d+",
+    "10\\.\\d+\\.\\d+\\.\\d+",
+    "BEGIN [A-Z0-9 ]*PRIVATE KEY",
+    "ghp_[A-Za-z0-9]{20,}",
+    "github_pat_[A-Za-z0-9_]{20,}",
+    "AKIA[0-9A-Z]{16}"
+  ]
+}

@@ -362,6 +362,30 @@
       "verified_by": "`src/backend/tests/test_calibration.py::test_bkl078_solar_fit_candidate_uses_energy_weighted_ratio_instead_of_unweighted_median`; `src/backend/tests/test_calibration.py::test_bkl078_guarded_recalibrate_evaluates_energy_weighted_solar_without_leaking_to_wind`"
     },
     {
+      "id": "BEH-046",
+      "type": "behaviour",
+      "title": "Request unified Open-Meteo `models=ecmwf_ifs025` by default across all 6 `REGION_COORDINATES` URLs in `OpenMeteoLiveAdapter.read()` (`src/b…",
+      "excerpt": "Request unified Open-Meteo `models=ecmwf_ifs025` by default across all 6 `REGION_COORDINATES` URLs in `OpenMeteoLiveAdapter.read()` (`src/backend/app/adapters.py`) to avoid the ~120h ICON/`best_match` wind seam jump without smoothing or interpolating values; override via explicit `model` constructor argument or `SEF_OPEN_METEO_MODEL` env var (stripped of whitespace), and omit the `models` query parameter when empty/whitespace (API / runtime)",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_live_runtime.py::test_open_meteo_model_selection_default_env_and_override`"
+    },
+    {
+      "id": "BEH-047",
+      "type": "behaviour",
+      "title": "Render all 8 archive comparison charts (`src/frontend/src/App.tsx`) with `dataZoom` (`inside` + `slider` at `bottom: 8`, defaulting `startV…",
+      "excerpt": "Render all 8 archive comparison charts (`src/frontend/src/App.tsx`) with `dataZoom` (`inside` + `slider` at `bottom: 8`, defaulting `startValue` to `lastTs - 14d` when span exceeds 14 days), high-contrast styling (`Predicted`/`Prognose` `#ea580c` dashed `width: 2` `symbolSize: 3`, `Observed`/`Ist-Wert` `#0f172a` solid `width: 2.2` `symbolSize: 4`, both `showSymbol: true`), `withGapBreaks()` inserting a midpoint `null` break across gaps `> 6h`, `height: 290` / `grid: { left: 60, right: 24, top: 38, bottom: 68 }`, and an axis tooltip formatter displaying timestamp, Predicted, Observed, and signed Error (`Predicted - Observed`) when both are finite (UI desktop / UI mobile)",
+      "status": "living",
+      "verified_by": "`src/frontend/src/App.test.tsx::configures archive charts with dataZoom, contrast colors, >6h gap breaks, 14d default window, and error tooltip`"
+    },
+    {
+      "id": "BEH-048",
+      "type": "behaviour",
+      "title": "In `LiveForecastRuntime.__init__()` (`src/backend/app/runtime.py`), load bundled pure parameter seed `src/backend/app/data/seed_active_mode…",
+      "excerpt": "In `LiveForecastRuntime.__init__()` (`src/backend/app/runtime.py`), load bundled pure parameter seed `src/backend/app/data/seed_active_models.json` (packaged via `[tool.setuptools.package-data]` `app = [\"data/*.json\"]` in `src/backend/pyproject.toml`) only for model families (`renewable`, `load_price`, `co2`) that are neither explicitly injected nor already persisted in SQLite, persisting each seeded family via `set_active_model` / `set_config(\"active_load_price_model\")` / `set_config(\"active_mix_model\")` and restoring via existing deserializers (`model_from_dict` / `model_from_evidence` / `mix_from_evidence`) while never overwriting existing DB active models or explicitly injected models (API / runtime)",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_live_runtime.py::test_bkl085_fresh_empty_sqlite_seeds_initial_calibrated_models`; `src/backend/tests/test_live_runtime.py::test_bkl085_seed_does_not_overwrite_existing_or_injected_models`"
+    },
+    {
       "id": "BKL-002",
       "type": "backlog-item",
       "title": "Obtain Owner Electricity Maps token plus explicit ML/ETL/external-use/24-month rights and prove complete continuous 24-month required live…",
@@ -1058,6 +1082,42 @@
       "type": "change",
       "title": "Remove internal clean-copy parenthetical and replace your-city with Munich/München (BKL-079)",
       "excerpt": "- Reason: Owner requested removing the internal parenthetical note about publishing a clean copy without historical/personal data (while keeping `https://github.com/olafFrMUC/smart-energy-forecast`) and replacing postal code `your-city` in `src/` with `Munich` (EN) / `München` (DE) - Change: Removed the EN/DE clean-copy parenthetical from the top demo banner and EN/DE Help (`src/frontend/src/App.tsx`) and both EN/DE sections of `src/frontend/public/api-docs.html`, keeping both GitHub URLs intact. Updated `src/frontend/src/App.test.tsx` to assert both URLs remain present AND the parenthetical note is absent (4 negative assertions). Replaced `Munich your-city` with `Munich` (EN) / `München` (DE) in `src/backend/app/domain.py`, `src/backend/tests/test_forecast_learning.py`, and `src/frontend…"
+    },
+    {
+      "id": "CHG-112",
+      "type": "change",
+      "title": "Backport README/screenshot and add one-way public export tool (BKL-080)",
+      "excerpt": "- Reason: Owner and Methods Agent approved a one-way export workflow from the private repo (Single Source of Truth) to the public copy (`https://github.com/olafFrMUC/smart-energy-forecast`), backporting the improved `README.md` and `docs/screenshot.png` and preventing accidental leaks with an external scrub table and hard zero-hit scan. Note: `sef-demo.geo-knowledge.de` uses its own separate subdomain and access policy (HTTP Basic Auth proxy at `127.0.0.1:13001`), strictly separated from GKG (`app.geo-knowledge.de` -> `127.0.0.1:8080`, Cloudflare Access OTP) - Change: Copied `README.md` (CI badge, workshop link, demo URL `https://sef-demo.geo-knowledge.de` without password, screenshot link) and `docs/screenshot.png` from `_export/smart-energy-forecast-public/` into `apps/smart-energy-fore…"
+    },
+    {
+      "id": "CHG-113",
+      "type": "change",
+      "title": "Add restart: unless-stopped to docker-compose services (BKL-081)",
+      "excerpt": "- Reason: After a ~10-minute power outage on 2026-12-21 caused the Raspberry Pi to reboot, both `src-backend-1` and `src-frontend-1` remained in `Exited (255)` because `src/docker-compose.yml` lacked a restart policy (while ioBroker auto-started via systemd) - Change: Added `restart: unless-stopped` to both `services.backend` and `services.frontend` in `src/docker-compose.yml`, preserving all existing environment variables, ports, volumes, and `depends_on` settings unchanged. Registered `BKL-081` (`in-progress`, marker `BKL-082`) and `CHG-113` - Affected artifacts: REQ-023, REQ-027, TC-014; closed ID `BKL-081` is retained in this text, not as a live graph target; `src/docker-compose.yml`, `reviews/2026-12-22-bkl081-review.md`, `BACKLOG.md`, `CHANGELOG.md`, `STATE.md`, generated `INDEX.md`…"
+    },
+    {
+      "id": "CHG-114",
+      "type": "change",
+      "title": "Default OpenMeteoLiveAdapter to unified ecmwf_ifs025 model (BKL-082)",
+      "excerpt": "- Reason: Live Open-Meteo check on 2026-12-22 confirmed the unphysical `+26.8 GW` wind jump at `2026-12-27T06:45Z` (`14,272 -> 41,028 MW`) originates from a hard ~116–120h seam jump in default `best_match` / `icon_global` (`de_coast 4.67 -> 10.97 m/s`, `de_south 4.76 -> 12.58 m/s`, `offshore 8.36 -> 13.63 m/s`), whereas `ecmwf_ifs025` is smooth (`9.31 -> 9.53 m/s`) with `168/168` non-null across all 6 regions and 4 hourly variables - Change: Added optional `model: str | None = None` to `OpenMeteoLiveAdapter.__init__()` in `src/backend/app/adapters.py` (defaulting to `os.getenv(\"SEF_OPEN_METEO_MODEL\", \"ecmwf_ifs025\")`, stripped, empty normalized to `None`), and included `\"models\": self.model` in the `urlencode()` query dict when set. No smoothing, interpolation, or forecast math changes. A…"
+    },
+    {
+      "id": "CHG-115",
+      "type": "change",
+      "title": "Document ecmwf_ifs025 Open-Meteo model in EN/DE Help (BKL-083)",
+      "excerpt": "- Reason: Following `BKL-082` (`CHG-114`, `121476f`), the EN and DE Help `Data Sources` / `Datenquellen` sections did not yet document that Open-Meteo is queried with the unified 7-day `ecmwf_ifs025` model by default (configurable via `SEF_OPEN_METEO_MODEL`) to avoid the ~120h model-seam jump in `best_match` - Change: Updated the `Data Sources` (EN) and `Datenquellen` (DE) sections in `src/frontend/src/App.tsx` to state that Open-Meteo is queried with the unified 7-day model `ecmwf_ifs025` by default (configurable via `SEF_OPEN_METEO_MODEL`) to avoid the ~120h model-seam jump in Open-Meteo's default `best_match` feed. Added assertions for `ecmwf_ifs025`, `SEF_OPEN_METEO_MODEL`, and `best_match` in both EN and DE Help tests in `src/frontend/src/App.test.tsx`. Registered `BKL-083` (`in-prog…"
+    },
+    {
+      "id": "CHG-116",
+      "type": "change",
+      "title": "Improve archive comparison chart readability, zoom, contrast, and gap handling (BKL-084)",
+      "excerpt": "- Reason: Archive comparison charts used the same color for Predicted and Observed, lacked interactive zoom/pan across growing multi-week history, bridged multi-day outages with misleading straight lines, and did not show Prediction-minus-Observed error in the hover tooltip - Change: Added `withGapBreaks()` (`> 6h` gap inserts `[midpointIso, null]`) and `ARCHIVE_DEFAULT_WINDOW_MS` (14d) in `src/frontend/src/App.tsx`. Updated all 8 archive comparison charts to use `Predicted`/`Prognose` (`#ea580c`, dashed `width: 2`, `showSymbol: true`, `symbol: 'circle'`, `symbolSize: 3`) and `Observed`/`Ist-Wert` (`#0f172a`, solid `width: 2.2`, `showSymbol: true`, `symbol: 'circle'`, `symbolSize: 4`), `dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 8 }]` (with `startValue = lastTs - 14d` when s…"
+    },
+    {
+      "id": "CHG-117",
+      "type": "change",
+      "title": "Seed initial calibrated models on fresh live DB and fix export scanner test self-hit (BKL-085)",
+      "excerpt": "- Reason: Fresh `SEF_DATA_MODE=live` clones started with uncalibrated default models instead of the calibrated `2026-12-23` parameters, and `tools/test_export_public.py` contained literal dummy `10.x.x.x` / `ghp_...` strings that triggered `tools/export_public.py`'s own zero-hit leak scan - Change: Added `[tool.setuptools.package-data]` (`app = [\"data/*.json\"]`) in `src/backend/pyproject.toml` to package the pure parameter seed `src/backend/app/data/seed_active_models.json` (~159 KB, zero raw observations, zero personal data). Added `_INITIAL_MODEL_SEED_PATH` and `_load_initial_model_seed()` in `src/backend/app/runtime.py`; `LiveForecastRuntime.__init__()` seeds missing `renewable`, `load_price`, and `co2` models into SQLite and restores them via `model_from_dict` / `model_from_evidence`…"
     },
     {
       "id": "DEC-001",
@@ -3016,6 +3076,84 @@
     },
     {
       "from": "BEH-045",
+      "to": "TC-015",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-046",
+      "to": "REQ-004",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-046",
+      "to": "REQ-028",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-046",
+      "to": "TC-009",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-047",
+      "to": "REQ-019",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-047",
+      "to": "REQ-028",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-047",
+      "to": "TC-013",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
+      "to": "REQ-004",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
+      "to": "REQ-006",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
+      "to": "REQ-007",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
+      "to": "REQ-028",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
+      "to": "TC-009",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
+      "to": "TC-012",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-048",
       "to": "TC-015",
       "type": "tracks",
       "source": "behaviour-links"
@@ -10811,6 +10949,138 @@
     {
       "from": "CHG-111",
       "to": "TC-013",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-112",
+      "to": "REQ-019",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-112",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-112",
+      "to": "TC-013",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-113",
+      "to": "REQ-023",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-113",
+      "to": "REQ-027",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-113",
+      "to": "TC-014",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-114",
+      "to": "REQ-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-114",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-114",
+      "to": "TC-009",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-115",
+      "to": "REQ-019",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-115",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-115",
+      "to": "TC-013",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-116",
+      "to": "REQ-019",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-116",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-116",
+      "to": "TC-013",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "REQ-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "REQ-006",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "REQ-007",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "TC-009",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "TC-012",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-117",
+      "to": "TC-015",
       "type": "affects",
       "source": "changelog"
     },

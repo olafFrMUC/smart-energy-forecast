@@ -1,5 +1,6 @@
 from datetime import timedelta
 import logging
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -42,6 +43,41 @@ def test_open_meteo_recorded_payload_normalizes_six_regions_and_168_hours():
     assert len(calls) == 6 and len(rows) == 1008
     assert all("wind_speed_unit=ms" in url and "forecast_hours=168" in url and "daily=sunrise%2Csunset" in url for url in calls)
     assert len({row.ts for row in rows if row.location_id == "de_coast"}) == 168
+
+
+def test_open_meteo_model_selection_default_env_and_override(monkeypatch):
+    payloads = weather_http_payload()
+
+    def run_adapter(**kwargs):
+        calls = []
+        def transport(url):
+            calls.append(url)
+            location = next(location for location, (latitude, _, _) in REGION_COORDINATES.items() if f"latitude={latitude}" in url)
+            return payloads[location]
+        OpenMeteoLiveAdapter(transport, **kwargs).read()
+        return calls
+
+    monkeypatch.delenv("SEF_OPEN_METEO_MODEL", raising=False)
+    default_calls = run_adapter()
+    assert len(default_calls) == 6
+    assert all(parse_qs(urlsplit(url).query).get("models") == ["ecmwf_ifs025"] for url in default_calls)
+
+    monkeypatch.setenv("SEF_OPEN_METEO_MODEL", " icon_global ")
+    env_calls = run_adapter()
+    assert all(parse_qs(urlsplit(url).query).get("models") == ["icon_global"] for url in env_calls)
+
+    arg_calls = run_adapter(model=" gfs_seamless ")
+    assert all(parse_qs(urlsplit(url).query).get("models") == ["gfs_seamless"] for url in arg_calls)
+
+    empty_arg_calls = run_adapter(model="")
+    assert all("models" not in parse_qs(urlsplit(url).query) for url in empty_arg_calls)
+
+    whitespace_arg_calls = run_adapter(model="   ")
+    assert all("models" not in parse_qs(urlsplit(url).query) for url in whitespace_arg_calls)
+
+    monkeypatch.setenv("SEF_OPEN_METEO_MODEL", "   ")
+    empty_env_calls = run_adapter()
+    assert all("models" not in parse_qs(urlsplit(url).query) for url in empty_env_calls)
 
 
 def test_open_meteo_night_intervals_cross_midnight_and_degrade_when_absent():
@@ -458,3 +494,69 @@ def test_bkl026_explicitly_injected_models_take_precedence_over_persisted_active
     assert runtime.calibration_model is calibration
     assert runtime.load_price_model is load_price
     assert runtime.co2_model is co2
+
+
+def test_bkl085_fresh_empty_sqlite_seeds_initial_calibrated_models():
+    import json
+    from app.persistence import SQLiteRepository
+
+    repository = SQLiteRepository()
+    assert repository.get_active_model() is None
+    assert repository.get_config("active_load_price_model") is None
+    assert repository.get_config("active_mix_model") is None
+
+    runtime = LiveForecastRuntime(RestartWeather, RestartMarket, repository=repository)
+
+    assert runtime.calibration_model.version.startswith("national-20261223")
+    assert runtime.calibration_model.status == "active"
+    assert runtime.calibration_model.targets["solar"].solar_mode == "allsky_shifted_v2"
+    assert runtime.calibration_model.targets["wind_onshore"].wind_mode == "tanh_sat_v1"
+    assert runtime.calibration_model.targets["wind_offshore"].wind_mode == "tanh_sat_v1"
+    assert runtime.load_price_model.version.startswith("merit-order-20261223")
+    assert runtime.load_price_model.status == "active"
+    assert runtime.load_price_model.model_type == "three_regime_zero_anchor"
+    assert runtime.co2_model.version.startswith("mix-20261223")
+    assert runtime.co2_model.status == "active"
+
+    persisted_cal = repository.get_active_model()
+    assert persisted_cal is not None
+    assert persisted_cal["version"] == runtime.calibration_model.version
+    persisted_lp = json.loads(repository.get_config("active_load_price_model"))
+    assert persisted_lp["model"]["version"] == runtime.load_price_model.version
+    persisted_co2 = json.loads(repository.get_config("active_mix_model"))
+    assert persisted_co2["model"]["version"] == runtime.co2_model.version
+
+
+def test_bkl085_seed_does_not_overwrite_existing_or_injected_models():
+    from dataclasses import replace
+    from app.calibration import CalibrationModel
+    from app.co2 import MixCO2Model
+    from app.load_price import LoadPriceModel
+    from app.persistence import SQLiteRepository
+
+    existing_repo = SQLiteRepository()
+    models = restart_active_models(existing_repo)
+    restarted = LiveForecastRuntime(RestartWeather, RestartMarket, repository=existing_repo)
+    assert restarted.calibration_model.version == models[0].version
+    assert restarted.load_price_model.version == models[1].version
+    assert restarted.co2_model.version == models[2].version
+    assert existing_repo.get_active_model()["version"] == models[0].version
+
+    fresh_repo = SQLiteRepository()
+    calibration = replace(CalibrationModel.default(), version="injected-only-renewable")
+    load_price = LoadPriceModel(version="injected-only-load-price")
+    co2 = MixCO2Model(version="injected-only-co2")
+    injected = LiveForecastRuntime(
+        RestartWeather,
+        RestartMarket,
+        repository=fresh_repo,
+        calibration_model=calibration,
+        load_price_model=load_price,
+        co2_model=co2,
+    )
+    assert injected.calibration_model is calibration
+    assert injected.load_price_model is load_price
+    assert injected.co2_model is co2
+    assert fresh_repo.get_active_model() is None
+    assert fresh_repo.get_config("active_load_price_model") is None
+    assert fresh_repo.get_config("active_mix_model") is None

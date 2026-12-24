@@ -1,5 +1,6 @@
 from datetime import timedelta
 import json
+import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -77,8 +78,10 @@ class CarbonFixtureAdapter:
 class OpenMeteoLiveAdapter:
     refresh_hours = 4
 
-    def __init__(self, transport=fetch_json):
+    def __init__(self, transport=fetch_json, model: str | None = None):
         self.transport = transport
+        selected_model = os.getenv("SEF_OPEN_METEO_MODEL", "ecmwf_ifs025") if model is None else model
+        self.model = selected_model.strip() or None
         self.night_intervals: list[NightInterval] = []
 
     @staticmethod
@@ -102,7 +105,10 @@ class OpenMeteoLiveAdapter:
         samples = []
         fields = "temperature_2m,cloud_cover,shortwave_radiation,wind_speed_100m"
         for location, (latitude, longitude, _) in REGION_COORDINATES.items():
-            query = urlencode({"latitude": latitude, "longitude": longitude, "hourly": fields, "daily": "sunrise,sunset", "forecast_days": 8, "forecast_hours": 168, "timezone": "UTC", "wind_speed_unit": "ms"})
+            params = {"latitude": latitude, "longitude": longitude, "hourly": fields, "daily": "sunrise,sunset", "forecast_days": 8, "forecast_hours": 168, "timezone": "UTC", "wind_speed_unit": "ms"}
+            if self.model is not None:
+                params["models"] = self.model
+            query = urlencode(params)
             payload = self.transport(f"https://api.open-meteo.com/v1/forecast?{query}")
             if location == "de_south":
                 self.night_intervals = self.munich_nights(payload)

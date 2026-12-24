@@ -282,10 +282,11 @@ def test_incomplete_history_is_skipped_without_aborting_fresh_runtime():
         def read(self, next_day=False):
             return [row for row in MarketFixtureAdapter(market_rows(192)).read() if row.series != "coal"]
     runtime = LiveForecastRuntime(Weather, Market, repository=SQLiteRepository())
+    seeded_mix = runtime.repository.get_config("active_mix_model")
     bundle = runtime.get()
     assert bundle["co2_guard_status"] == "insufficient_data"
     assert len(bundle["co2_g_kwh"]) == 672
-    assert runtime.repository.get_config("active_mix_model") is None
+    assert runtime.repository.get_config("active_mix_model") == seeded_mix
 
 
 def test_guarded_rolling_mix_activation_and_retention():

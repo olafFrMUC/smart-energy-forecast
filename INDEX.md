@@ -4,7 +4,7 @@
 Regenerate: `python tools/build_index.py` from the project root.
 One line per entity; read this before opening any register in full.
 
-Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 111 CHG entries | 4 BKL open
+Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 117 CHG entries | 4 BKL open
 
 ## Requirements (REQ -> requirements.md)
 
@@ -89,6 +89,12 @@ Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 111 CHG entries | 4 BKL
 
 ## Change log (CHG -> CHANGELOG.md, newest first)
 
+- CHG-117 | 2026-12-24 | Seed initial calibrated models on fresh live DB and fix export scanner test self-hit (BKL-085)
+- CHG-116 | 2026-12-24 | Improve archive comparison chart readability, zoom, contrast, and gap handling (BKL-084)
+- CHG-115 | 2026-12-22 | Document ecmwf_ifs025 Open-Meteo model in EN/DE Help (BKL-083)
+- CHG-114 | 2026-12-22 | Default OpenMeteoLiveAdapter to unified ecmwf_ifs025 model (BKL-082)
+- CHG-113 | 2026-12-22 | Add restart: unless-stopped to docker-compose services (BKL-081)
+- CHG-112 | 2026-12-20 | Backport README/screenshot and add one-way public export tool (BKL-080)
 - CHG-111 | 2026-12-19 | Remove internal clean-copy parenthetical and replace your-city with Munich/München (BKL-079)
 - CHG-110 | 2026-12-19 | Use energy-weighted ratios for solar calibration (BKL-078, BEH-045)
 - CHG-109 | 2026-12-19 | Skip cross-architecture manifest mismatch during finalization (BKL-077, BEH-044)
@@ -276,3 +282,6 @@ Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 111 CHG entries | 4 BKL
 - BEH-043 | living | In `guarded_recalibrate()` (`src/backend/app/calibration.py`), allow a `tanh_sat_v1` candidate for `wind_onshore` or `wind_offshore` to mig…
 - BEH-044 | living | In `_run_final_revisions()` (`scripts/run_prospective_capture.py`), pre-verify each eligible `PENDING` capture via `archive.verify_capture(…
 - BEH-045 | living | In `fit_candidate()` (`src/backend/app/calibration.py`), fit solar `scale` using the finite positive energy-weighted ratio `sum(obs) / sum(…
+- BEH-046 | living | Request unified Open-Meteo `models=ecmwf_ifs025` by default across all 6 `REGION_COORDINATES` URLs in `OpenMeteoLiveAdapter.read()` (`src/b…
+- BEH-047 | living | Render all 8 archive comparison charts (`src/frontend/src/App.tsx`) with `dataZoom` (`inside` + `slider` at `bottom: 8`, defaulting `startV…
+- BEH-048 | living | In `LiveForecastRuntime.__init__()` (`src/backend/app/runtime.py`), load bundled pure parameter seed `src/backend/app/data/seed_active_mode…

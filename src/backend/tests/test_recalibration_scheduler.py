@@ -402,7 +402,14 @@ def test_beh024_enabled_requests_do_not_refresh_or_activate_and_expose_health(mo
     assert health["scheduler"]["enabled"] is True
     assert health["scheduler"]["alive"] is False
     assert health["scheduler"]["due"] is True
-    assert health["active_versions"] == {"renewable": "national-seasonal-v1", "load_price": "load-price-configured-v1", "co2": "mix-factors-v1"}
+    assert health["active_versions"] == {
+        "renewable": runtime.calibration_model.version,
+        "load_price": runtime.load_price_model.version,
+        "co2": runtime.co2_model.version,
+    }
+    assert health["active_versions"]["renewable"].startswith("national-20261223")
+    assert health["active_versions"]["load_price"].startswith("merit-order-20261223")
+    assert health["active_versions"]["co2"].startswith("mix-20261223")
     assert Market.calls == 0
     assert calls == []
 

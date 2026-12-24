@@ -8,6 +8,7 @@ import time
 import uuid
 from dataclasses import asdict, is_dataclass
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from threading import Event, Lock, Thread
 from typing import cast
 from zoneinfo import ZoneInfo
@@ -32,6 +33,13 @@ LIMITATIONS = [
 BERLIN = ZoneInfo("Europe/Berlin")
 CALIBRATION_FAMILIES = ("renewable", "load_price", "co2")
 TERMINAL_FAMILY_STATUSES = {"activated", "retained", "insufficient_data", "stale_input"}
+_INITIAL_MODEL_SEED_PATH = Path(__file__).resolve().parent / "data" / "seed_active_models.json"
+
+
+def _load_initial_model_seed() -> dict:
+    if not _INITIAL_MODEL_SEED_PATH.is_file():
+        return {}
+    return json.loads(_INITIAL_MODEL_SEED_PATH.read_text(encoding="utf-8"))
 
 
 def _parse_bool_env(name: str, default: bool) -> bool:
@@ -488,13 +496,49 @@ class LiveForecastRuntime:
         )
         self.repository = repository or SQLiteRepository(os.getenv("SEF_DATABASE_PATH", ":memory:"))
         active_calibration = self.repository.get_active_model() if calibration_model is None else None
-        self.calibration_model = calibration_model or (model_from_dict(json.loads(active_calibration["evidence"])["model"]) if active_calibration else CalibrationModel.default())
+        active_load_price = self.repository.get_config("active_load_price_model") if load_price_model is None else None
+        active_mix = self.repository.get_config("active_mix_model") if co2_model is None else None
+        seed = (
+            _load_initial_model_seed()
+            if (
+                (calibration_model is None and active_calibration is None)
+                or (load_price_model is None and active_load_price is None)
+                or (co2_model is None and active_mix is None)
+            )
+            else {}
+        )
+        if calibration_model is not None:
+            self.calibration_model = calibration_model
+        elif active_calibration is not None:
+            self.calibration_model = model_from_dict(json.loads(active_calibration["evidence"])["model"])
+        elif "renewable" in seed:
+            entry = seed["renewable"]
+            self.repository.set_active_model(entry["version"], {"model": entry["model"]})
+            self.calibration_model = model_from_dict(entry["model"])
+        else:
+            self.calibration_model = CalibrationModel.default()
         self.recalibration_examples = recalibration_examples or self.repository.calibration_examples
         self.learning_examples = learning_examples or self.repository.learning_examples
-        active_load_price = self.repository.get_config("active_load_price_model") if load_price_model is None else None
-        self.load_price_model = load_price_model or (model_from_evidence(json.loads(active_load_price)) if active_load_price else LoadPriceModel())
-        active_mix = self.repository.get_config("active_mix_model") if co2_model is None else None
-        self.co2_model = co2_model or (mix_from_evidence(json.loads(active_mix)) if active_mix else MixCO2Model())
+        if load_price_model is not None:
+            self.load_price_model = load_price_model
+        elif active_load_price is not None:
+            self.load_price_model = model_from_evidence(json.loads(active_load_price))
+        elif "load_price" in seed:
+            entry = seed["load_price"]
+            self.repository.set_config("active_load_price_model", json.dumps({"model": entry["model"]}, sort_keys=True))
+            self.load_price_model = model_from_evidence({"model": entry["model"]})
+        else:
+            self.load_price_model = LoadPriceModel()
+        if co2_model is not None:
+            self.co2_model = co2_model
+        elif active_mix is not None:
+            self.co2_model = mix_from_evidence(json.loads(active_mix))
+        elif "co2" in seed:
+            entry = seed["co2"]
+            self.repository.set_config("active_mix_model", json.dumps({"model": entry["model"]}, sort_keys=True))
+            self.co2_model = mix_from_evidence({"model": entry["model"]})
+        else:
+            self.co2_model = MixCO2Model()
         self.storage_scenario = storage_scenario or StorageScenario()
         self.mix_guard_status = "pending"
         self.weather = None
