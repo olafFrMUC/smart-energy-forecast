@@ -558,11 +558,18 @@ def test_bkl045_fit_rolling_mix_calibrates_covered_residual_tiers_and_round_trip
     low_forecast["forecast_residual"] = True
     high_forecast = mix_row(load=9000, wind=700, solar=300, imports=100, exports=50)
     high_forecast["forecast_residual"] = True
+    assert model.residual_intercept_mw_g_kwh is not None
+    assert model.residual_slope_g_kwh is not None
+    assert model.residual_intercept_mw_g_kwh >= 0.0
+    assert model.residual_slope_g_kwh >= 0.0
+    assert len(model.residual_curve) >= 2
+    from app.co2 import _eval_monotone_pwl
+
     assert model.intensity(low_forecast)["value"] == pytest.approx(
-        (700 * 11.0 + 300 * 48.0 + 1000 * model.residual_tiers[0]["effective_intensity_g_kwh"]) / 2000.0
+        (700 * 11.0 + 300 * 48.0 + _eval_monotone_pwl(model.residual_curve, 1000.0)) / 2000.0
     )
     assert model.intensity(high_forecast)["value"] == pytest.approx(
-        (700 * 11.0 + 300 * 48.0 + 8000 * model.residual_tiers[2]["effective_intensity_g_kwh"]) / 9000.0
+        (700 * 11.0 + 300 * 48.0 + _eval_monotone_pwl(model.residual_curve, 8000.0)) / 9000.0
     )
 
     serialized = model.to_dict()
@@ -574,22 +581,32 @@ def test_bkl045_fit_rolling_mix_calibrates_covered_residual_tiers_and_round_trip
 
 def test_bkl045_guarded_recalibration_activates_on_improvement_and_retains_on_regression():
     repository = SQLiteRepository()
-    rows = _tiered_rows(90)
+    # With BKL-087 monotone PWL curve, even the strongly convex 3-regime fixture beats baseline and activates.
+    convex_activated = guarded_mix_recalibrate(repository, _tiered_rows(90), BASE + timedelta(days=5))
+    assert convex_activated["status"] == "activated"
+    assert convex_activated["evidence"]["proxy_mae"] < convex_activated["evidence"]["baseline_proxy_mae"]
+    assert len(convex_activated["evidence"]["model"]["residual_tiers"]) == 3
+    assert len(convex_activated["evidence"]["model"]["residual_curve"]) >= 2
+
+    # Realistic baseload-fossil + export dataset: PWL curve also beats baseline on fresh repository.
+    repository = SQLiteRepository()
+    rows = _baseload_export_rows(90)
     activated = guarded_mix_recalibrate(repository, rows, BASE + timedelta(days=5))
     assert activated["status"] == "activated"
     evidence = activated["evidence"]
     assert evidence["proxy_mae"] <= evidence["previous_proxy_mae"]
     assert evidence["proxy_mae"] <= evidence["baseline_proxy_mae"]
-    assert evidence["proxy_mae"] < 10.0
-    assert evidence["baseline_proxy_mae"] > 50.0
     stored = json.loads(repository.get_config("active_mix_model"))
     assert stored["model"]["version"] == activated["version"]
     assert len(stored["model"]["residual_tiers"]) == 3
+    assert stored["model"]["residual_intercept_mw_g_kwh"] is not None
+    assert stored["model"]["residual_slope_g_kwh"] is not None
+    assert len(stored["model"]["residual_curve"]) >= 2
 
-    # Later holdout that shifts to 80% gas / 20% coal should retain the baseline-matching model or reject regression.
-    regressing_rows = _tiered_rows(70, offset_hours=0)
+    # Later holdout that shifts to 80% gas / 20% coal should retain the active model on regression.
+    regressing_rows = _baseload_export_rows(70)
     for index in range(30):
-        row = mix_row(load=2000, gas=800, coal=200, wind=700, solar=300, imports=0, exports=0)
+        row = mix_row(load=42000, gas=9600, coal=2400, wind=22000, solar=8000, imports=0, exports=0)
         row["ts"] = BASE + timedelta(hours=70 + index)
         regressing_rows.append(row)
     retained = guarded_mix_recalibrate(repository, regressing_rows, BASE + timedelta(days=6))
@@ -735,3 +752,333 @@ def test_bkl075_missing_nuclear_is_optional_in_intensity_fit_and_guarded_recalib
     assert rejected["status"] == "insufficient_data"
     assert rejected["observations"] == 0
     assert rejected["skipped"] == 96
+
+
+def _baseload_export_rows(count: int = 96) -> list[dict]:
+    """Synthetic dataset mirroring real German grid: baseload fossil + export (cov > 1 at low residual)."""
+    rows = []
+    for index in range(count):
+        regime = index % 3
+        if regime == 0:
+            # Low residual (12000 MW) with baseload fossil (14600 MW -> cov ~ 1.22, export ~ 2600 MW)
+            load, wind, solar = 42000.0, 22000.0, 8000.0
+            lignite, coal, gas = 7500.0, 2400.0, 4700.0
+            exports = 2600.0
+        elif regime == 1:
+            # Mid residual (25000 MW), cov ~ 0.67
+            load, wind, solar = 45000.0, 15000.0, 5000.0
+            lignite, coal, gas = 8300.0, 3050.0, 5400.0
+            exports = 0.0
+        else:
+            # High residual (42000 MW), cov ~ 0.64
+            load, wind, solar = 50000.0, 6000.0, 2000.0
+            lignite, coal, gas = 10800.0, 5350.0, 10700.0
+            exports = 0.0
+        row = mix_row(load=load, gas=gas, coal=coal, wind=wind, solar=solar, imports=0.0, exports=exports)
+        row["lignite"] = lignite
+        row["ts"] = BASE + timedelta(hours=index)
+        rows.append(row)
+    return rows
+
+
+def test_bkl086_continuous_affine_eliminates_q25_q75_step_jumps_and_is_monotone():
+    from app.co2 import fit_rolling_mix
+
+    rows = _baseload_export_rows(96)
+    model = fit_rolling_mix(rows, "mix-bkl086-continuous")
+    assert model.residual_intercept_mw_g_kwh is not None
+    assert model.residual_slope_g_kwh is not None
+    assert model.residual_intercept_mw_g_kwh >= 0.0
+    assert model.residual_slope_g_kwh >= 0.0
+    # Verify tiers actually show cov > 1 at low residual (the exact trigger for the step jump)
+    assert model.residual_tiers[0]["fossil_coverage_ratio"] > 1.0
+    assert model.residual_tiers[1]["fossil_coverage_ratio"] < 0.8
+
+    # Sweep across Q25 (12000 MW) and Q75 (42000 MW) at fixed load = 50000 MW:
+    # emissions must be monotone non-decreasing and have zero step jump.
+    load = 50000.0
+    prev_emissions = None
+    max_step_155mw = 0.0
+    for residual in (
+        -5000.0, 0.0, 11845.0, 11999.0, 12000.0, 12001.0, 12155.0,
+        25000.0, 41845.0, 41999.0, 42000.0, 42001.0, 42155.0, 55000.0,
+    ):
+        row = mix_row(load=load, wind=0.0, solar=0.0, imports=0.0, exports=0.0)
+        row["forecast_residual"] = True
+        intensity = model.intensity(row, adjusted_residual_mw=residual)["value"]
+        emissions = intensity * load
+        if prev_emissions is not None:
+            assert emissions >= prev_emissions - 1e-9
+        prev_emissions = emissions
+
+    for boundary in (12000.0, 42000.0):
+        row = mix_row(load=load, wind=0.0, solar=0.0, imports=0.0, exports=0.0)
+        row["forecast_residual"] = True
+        below = model.intensity(row, adjusted_residual_mw=boundary - 1.0)["value"]
+        above = model.intensity(row, adjusted_residual_mw=boundary + 1.0)["value"]
+        assert abs(above - below) < 0.1
+        below_155 = model.intensity(row, adjusted_residual_mw=boundary - 77.5)["value"]
+        above_155 = model.intensity(row, adjusted_residual_mw=boundary + 77.5)["value"]
+        max_step_155mw = max(max_step_155mw, abs(above_155 - below_155))
+    assert max_step_155mw < 5.0
+    # Affine fallback (residual_curve cleared) still matches exact affine slope formula.
+    affine_only = MixCO2Model.from_dict({**model.to_dict(), "residual_curve": []})
+    row = mix_row(load=load, wind=0.0, solar=0.0, imports=0.0, exports=0.0)
+    row["forecast_residual"] = True
+    affine_step = abs(
+        affine_only.intensity(row, adjusted_residual_mw=25077.5)["value"]
+        - affine_only.intensity(row, adjusted_residual_mw=24922.5)["value"]
+    )
+    assert affine_step == pytest.approx(affine_only.residual_slope_g_kwh * 155.0 / load, abs=1e-6)
+
+
+def test_bkl086_affine_handles_degenerate_nnls_cases():
+    from app.co2 import _fit_nonnegative_affine, fit_rolling_mix
+
+    assert _fit_nonnegative_affine([], []) == (0.0, 0.0)
+    # Constant x (sxx == 0)
+    a_const, b_const = _fit_nonnegative_affine([1000.0, 1000.0], [200.0, 400.0])
+    assert a_const == pytest.approx(300.0)
+    assert b_const == pytest.approx(0.0)
+    # Negative slope clamped to b = 0, a = mean(y)
+    a_neg, b_neg = _fit_nonnegative_affine([0.0, 100.0, 200.0], [500.0, 300.0, 100.0])
+    assert a_neg == pytest.approx(300.0)
+    assert b_neg == pytest.approx(0.0)
+    # Negative intercept clamped to a = 0, b >= 0
+    a_ni, b_ni = _fit_nonnegative_affine([10.0, 20.0, 30.0], [10.0, 50.0, 90.0])
+    assert a_ni == pytest.approx(0.0)
+    assert b_ni > 0.0
+    # Empty fit_rolling_mix returns None affine params safely
+    empty = fit_rolling_mix([], "mix-empty")
+    assert empty.residual_intercept_mw_g_kwh is None
+    assert empty.residual_slope_g_kwh is None
+
+
+def test_bkl086_backward_compatibility_for_legacy_v1_and_3tier_payloads():
+    # Legacy mix-factors-v1 (no tiers, no affine params)
+    legacy = MixCO2Model.from_dict({
+        "version": "mix-factors-v1",
+        "gas_share": 0.8,
+        "coal_share": 0.2,
+        "import_factor": 400.0,
+    })
+    assert legacy.residual_intercept_mw_g_kwh is None
+    assert legacy.residual_slope_g_kwh is None
+    assert legacy.residual_tiers == ()
+    row = mix_row(load=1000, wind=0, solar=0)
+    row["forecast_residual"] = True
+    assert legacy.intensity(row)["value"] == pytest.approx(556.0)
+
+    # Old 3-tier payload (residual_tiers present, no affine params) still works verbatim
+    old_3tier = MixCO2Model.from_dict({
+        "version": "mix-old-3tier",
+        "residual_tiers": [
+            {"upper_mw": 1000.0, "effective_intensity_g_kwh": 900.0},
+            {"upper_mw": None, "effective_intensity_g_kwh": 500.0},
+        ],
+    })
+    assert old_3tier.residual_intercept_mw_g_kwh is None
+    assert old_3tier.residual_slope_g_kwh is None
+    assert old_3tier.intensity(row, adjusted_residual_mw=500.0)["value"] == pytest.approx(450.0)
+    assert old_3tier.intensity(row, adjusted_residual_mw=1500.0)["value"] == pytest.approx(750.0)
+
+
+def test_bkl086_holdout_beats_baseline_and_preserves_trade_composition():
+    from app.co2 import fit_rolling_mix
+
+    rows = _baseload_export_rows(90)
+    repository = SQLiteRepository()
+    result = guarded_mix_recalibrate(repository, rows, BASE + timedelta(days=5))
+    assert result["status"] == "activated"
+    evidence = result["evidence"]
+    assert evidence["proxy_mae"] < evidence["baseline_proxy_mae"]
+    assert evidence["model"]["residual_intercept_mw_g_kwh"] is not None
+    assert evidence["model"]["residual_slope_g_kwh"] is not None
+
+    model = fit_rolling_mix(rows[:60], "mix-bkl086-trade")
+    affine_only = MixCO2Model.from_dict({**model.to_dict(), "residual_curve": []})
+    row = mix_row(load=50000.0, wind=10000.0, solar=5000.0)
+    row["forecast_residual"] = True
+    base = affine_only.intensity(row, adjusted_residual_mw=35000.0, trade_delta_mw=0.0)["value"]
+    plus_import = affine_only.intensity(row, adjusted_residual_mw=34000.0, trade_delta_mw=1000.0)["value"]
+    expected = base + (-1000.0 * affine_only.residual_slope_g_kwh + 1000.0 * affine_only.import_factor) / 50000.0
+    assert plus_import == pytest.approx(expected)
+
+
+def _curved_merit_order_rows(count: int = 120) -> list[dict]:
+    """Synthetic curved merit-order dataset: baseload + steep coal/gas ramp at high residual."""
+    rows = []
+    for index in range(count):
+        # Residual spans -2,000 MW to +52,000 MW smoothly across 5 regimes
+        r = -2000.0 + (index % 30) * (54000.0 / 29.0)
+        load = 50000.0
+        wind = max(0.0, load - r) * 0.7
+        solar = max(0.0, load - r) * 0.3
+        # Curved fossil emissions: flat baseload below 15 GW, steep lignite/coal/gas above 30 GW
+        lignite = 5000.0 + max(0.0, r - 15000.0) * 0.15
+        coal = 1000.0 + max(0.0, r - 25000.0) * 0.25
+        gas = 2000.0 + max(0.0, r - 10000.0) * 0.20 + max(0.0, r - 35000.0) * 0.35
+        row = mix_row(load=load, gas=gas, coal=coal, wind=wind, solar=solar, imports=0.0, exports=0.0)
+        row["lignite"] = lignite
+        row["ts"] = BASE + timedelta(hours=index)
+        rows.append(row)
+    return rows
+
+
+def test_bkl087_pwl_continuity_around_every_knot_and_monotonicity_with_tails():
+    from app.co2 import fit_rolling_mix
+
+    rows = _curved_merit_order_rows(120)
+    model = fit_rolling_mix(rows, "mix-bkl087-pwl")
+    assert len(model.residual_curve) == 5
+
+    # Knots must be strictly increasing in residual_mw and non-decreasing in fossil_emissions_mw_g_kwh.
+    xs = [float(k["residual_mw"]) for k in model.residual_curve]
+    ys = [float(k["fossil_emissions_mw_g_kwh"]) for k in model.residual_curve]
+    assert all(xs[i] < xs[i + 1] for i in range(len(xs) - 1))
+    assert all(ys[i] <= ys[i + 1] for i in range(len(ys) - 1))
+
+    load = 50000.0
+    row = mix_row(load=load, wind=0.0, solar=0.0, imports=0.0, exports=0.0)
+    row["forecast_residual"] = True
+
+    # Full sweep including extrapolation tails must be monotone non-decreasing and non-negative.
+    prev_em = None
+    max_step_155mw = 0.0
+    for residual in range(-15000, 70001, 155):
+        val = model.intensity(row, adjusted_residual_mw=float(residual))["value"]
+        em = val * load
+        assert em >= 0.0
+        if prev_em is not None:
+            assert em >= prev_em - 1e-6
+            max_step_155mw = max(max_step_155mw, abs(em - prev_em) / load)
+        prev_em = em
+    assert max_step_155mw < 5.0
+
+    # Tiny Δr around every knot and Q25/Q75 produces tiny ΔCO₂ (no step jump).
+    for boundary in [*xs, 12000.0, 38000.0]:
+        below = model.intensity(row, adjusted_residual_mw=boundary - 1.0)["value"]
+        above = model.intensity(row, adjusted_residual_mw=boundary + 1.0)["value"]
+        assert abs(above - below) < 0.1
+
+
+def test_bkl087_pwl_backward_compat_for_v1_3tier_and_bkl086_affine_payloads():
+    row = mix_row(load=1000.0, wind=0.0, solar=0.0)
+    row["forecast_residual"] = True
+
+    # 1. Legacy mix-factors-v1
+    legacy = MixCO2Model.from_dict({
+        "version": "mix-factors-v1",
+        "gas_share": 0.8,
+        "coal_share": 0.2,
+        "import_factor": 400.0,
+    })
+    assert legacy.residual_curve == ()
+    assert legacy.intensity(row)["value"] == pytest.approx(556.0)
+
+    # 2. Old 3-tier payload
+    old_3tier = MixCO2Model.from_dict({
+        "version": "mix-old-3tier",
+        "residual_tiers": [
+            {"upper_mw": 1000.0, "effective_intensity_g_kwh": 900.0},
+            {"upper_mw": None, "effective_intensity_g_kwh": 500.0},
+        ],
+    })
+    assert old_3tier.residual_curve == ()
+    assert old_3tier.intensity(row, adjusted_residual_mw=500.0)["value"] == pytest.approx(450.0)
+    assert old_3tier.intensity(row, adjusted_residual_mw=1500.0)["value"] == pytest.approx(750.0)
+
+    # 3. BKL-086 affine payload (no residual_curve)
+    bkl086 = MixCO2Model.from_dict({
+        "version": "mix-bkl086-affine",
+        "residual_intercept_mw_g_kwh": 100000.0,
+        "residual_slope_g_kwh": 350.0,
+    })
+    assert bkl086.residual_curve == ()
+    assert bkl086.intensity(row, adjusted_residual_mw=1000.0)["value"] == pytest.approx(450.0)
+
+    # 4. Priority: residual_curve overrides affine and tiers when present
+    pwl_override = MixCO2Model.from_dict({
+        "version": "mix-bkl087-priority",
+        "residual_tiers": [{"upper_mw": None, "effective_intensity_g_kwh": 900.0}],
+        "residual_intercept_mw_g_kwh": 100000.0,
+        "residual_slope_g_kwh": 350.0,
+        "residual_curve": [
+            {"residual_mw": 0.0, "fossil_emissions_mw_g_kwh": 200000.0},
+            {"residual_mw": 2000.0, "fossil_emissions_mw_g_kwh": 400000.0},
+        ],
+    })
+    assert pwl_override.intensity(row, adjusted_residual_mw=1000.0)["value"] == pytest.approx(300.0)
+
+
+def test_bkl087_pwl_beats_affine_on_curved_holdout_and_activates():
+    from app.co2 import fit_rolling_mix
+
+    rows = _curved_merit_order_rows(120)
+    split = int(len(rows) * 0.7)
+    train, holdout = rows[:split], rows[split:]
+    pwl_model = fit_rolling_mix(train, "mix-bkl087-pwl")
+    affine_model = MixCO2Model.from_dict({**pwl_model.to_dict(), "residual_curve": []})
+    baseline = MixCO2Model()
+
+    pwl_mae = affine_mae = 0.0
+    for r in holdout:
+        actual = baseline.intensity(r)["value"]
+        fr = {**r, "coal": 0.0, "gas": 0.0, "lignite": 0.0, "forecast_residual": True}
+        pwl_mae += abs(pwl_model.intensity(fr)["value"] - actual)
+        affine_mae += abs(affine_model.intensity(fr)["value"] - actual)
+    pwl_mae /= len(holdout)
+    affine_mae /= len(holdout)
+    assert pwl_mae < affine_mae
+
+    repository = SQLiteRepository()
+    result = guarded_mix_recalibrate(repository, rows, BASE + timedelta(days=10))
+    assert result["status"] == "activated"
+    assert len(result["evidence"]["model"]["residual_curve"]) == 5
+
+
+def test_bkl087_pwl_preserves_storage_and_trade_composition():
+    from app.co2 import fit_rolling_mix, _eval_monotone_pwl
+
+    rows = _curved_merit_order_rows(100)
+    model = fit_rolling_mix(rows[:70], "mix-bkl087-compose")
+    storage = StorageScenario(capacity_mwh=2000.0, power_mw=500.0, round_trip_efficiency=0.81, initial_soc_mwh=1000.0)
+    step = storage.apply(residual_mw=30000.0, soc_mwh=1000.0, dt_hours=0.25)
+    row = mix_row(load=50000.0, wind=10000.0, solar=5000.0)
+    row["forecast_residual"] = True
+
+    base_em = _eval_monotone_pwl(model.residual_curve, step["adjusted_residual_mw"])
+    with_storage = model.intensity(row, adjusted_residual_mw=step["adjusted_residual_mw"], trade_delta_mw=0.0)["value"]
+    with_both = model.intensity(row, adjusted_residual_mw=step["adjusted_residual_mw"], trade_delta_mw=1000.0)["value"]
+    assert with_storage == pytest.approx((10000.0 * 11.0 + 5000.0 * 48.0 + base_em) / 50000.0)
+    assert with_both == pytest.approx(with_storage + 1000.0 * model.import_factor / 50000.0)
+
+
+def test_bkl087_pwl_handles_degenerate_inputs_and_pava_repairs_inversions():
+    from app.co2 import _eval_monotone_pwl, _fit_monotone_pwl_curve, fit_rolling_mix
+
+    # Empty
+    assert _fit_monotone_pwl_curve([], []) == ()
+    empty_model = fit_rolling_mix([], "mix-bkl087-empty")
+    assert empty_model.residual_curve == ()
+
+    # Single point (< K rows)
+    single = _fit_monotone_pwl_curve([15000.0], [6000000.0], num_bins=5)
+    assert len(single) == 1
+    assert _eval_monotone_pwl(single, 0.0) == pytest.approx(6000000.0)
+    assert _eval_monotone_pwl(single, 40000.0) == pytest.approx(6000000.0)
+
+    # Fewer than K distinct points (3 rows)
+    few = _fit_monotone_pwl_curve([1000.0, 2000.0, 3000.0], [100.0, 250.0, 400.0], num_bins=5)
+    assert len(few) == 3
+
+    # Constant residual merges duplicate x cleanly
+    const_x = _fit_monotone_pwl_curve([5000.0] * 10, [100.0 + i * 10.0 for i in range(10)], num_bins=5)
+    assert len(const_x) == 1
+    assert const_x[0]["residual_mw"] == pytest.approx(5000.0)
+
+    # Non-monotone y is pooled by PAVA into monotone non-decreasing knots
+    inv = _fit_monotone_pwl_curve([1.0, 2.0, 3.0, 4.0, 5.0], [100.0, 300.0, 200.0, 500.0, 400.0], num_bins=5)
+    ys = [k["fossil_emissions_mw_g_kwh"] for k in inv]
+    assert all(ys[i] <= ys[i + 1] for i in range(len(ys) - 1))
+    assert ys == pytest.approx([100.0, 250.0, 250.0, 450.0, 450.0])

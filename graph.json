@@ -386,6 +386,22 @@
       "verified_by": "`src/backend/tests/test_live_runtime.py::test_bkl085_fresh_empty_sqlite_seeds_initial_calibrated_models`; `src/backend/tests/test_live_runtime.py::test_bkl085_seed_does_not_overwrite_existing_or_injected_models`"
     },
     {
+      "id": "BEH-049",
+      "type": "behaviour",
+      "title": "In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the cont…",
+      "excerpt": "In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the continuous, monotone non-decreasing affine baseload model `max(0.0, residual_intercept_mw_g_kwh + residual_slope_g_kwh * residual)` fitted on training rows only via exact 2-variable NNLS (`a >= 0`, `b >= 0`), eliminating discontinuous `Q25`/`Q75` step-function jumps while keeping `StorageScenario`/`TradeScenario` composition exact and preserving `MixCO2Model.from_dict()` backward compatibility for legacy `mix-factors-v1` and old 3-tier payloads without affine parameters (API / runtime)",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_co2.py::test_bkl086_continuous_affine_eliminates_q25_q75_step_jumps_and_is_monotone`; `src/backend/tests/test_co2.py::test_bkl086_affine_handles_degenerate_nnls_cases`; `src/backend/tests/test_co2.py::test_bkl086_backward_compatibility_for_legacy_v1_and_3tier_payloads`; `src/backend/tests/test_co2.py::test_bkl086_holdout_beats_baseline_and_preserves_trade_composition`"
+    },
+    {
+      "id": "BEH-050",
+      "type": "behaviour",
+      "title": "In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the cont…",
+      "excerpt": "In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the continuous, monotone non-decreasing 5-knot piecewise-linear (PWL) curve `residual_curve` (quantile-bin medians `(residual_mw, fossil_emissions_mw_g_kwh)` enforced monotone non-decreasing via PAVA with non-negative linear tail extrapolation, fitted on training rows only), prioritizing `residual_curve` > `BKL-086` affine > old 3-tier > legacy `mix-factors-v1` while keeping `StorageScenario`/`TradeScenario` composition exact, handling degenerate inputs safely (`empty`, `< K` rows, constant residual, inverted bin medians), and preserving `MixCO2Model.from_dict()` backward compatibility for all 3 previous formats (API / runtime)",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_co2.py::test_bkl087_pwl_continuity_around_every_knot_and_monotonicity_with_tails`; `src/backend/tests/test_co2.py::test_bkl087_pwl_backward_compat_for_v1_3tier_and_bkl086_affine_payloads`; `src/backend/tests/test_co2.py::test_bkl087_pwl_beats_affine_on_curved_holdout_and_activates`; `src/backend/tests/test_co2.py::test_bkl087_pwl_preserves_storage_and_trade_composition`; `src/backend/tests/test_co2.py::test_bkl087_pwl_handles_degenerate_inputs_and_pava_repairs_inversions`"
+    },
+    {
       "id": "BKL-023",
       "type": "backlog-item",
       "title": "Independently review and deploy safe SQLite cause diagnostics, capture the actual failed live-refresh class/category and fix only the evide…",
@@ -1120,6 +1136,18 @@
       "type": "change",
       "title": "Add Mermaid architecture diagram to README with CI drift test (Option 1A)",
       "excerpt": "- Reason: Provide a concise, reader-friendly architecture overview in `README.md` that stays automatically synchronized with `04-architecture/architecture.md` without risking manual documentation drift - Change: Added a hand-grouped Mermaid `flowchart TB` diagram wrapped in `<!-- arch-diagram:start -->` / `<!-- arch-diagram:end -->` under `## Architecture & Stack` in `README.md` covering all four groups (External Data Sources, Backend, Clients & UI, Packaging & Runtime), all `SUB-001..007` submodules, and all `IF-001..008` interfaces using public-mirror-safe labels and no inline HTML. Added a 1-line cross-reference note at the bottom of `04-architecture/architecture.md` (line 7 left unchanged). Added `ArchitectureDiagramDriftTest.test_readme_mermaid_diagram_matches_architecture_ids` in `t…"
+    },
+    {
+      "id": "CHG-121",
+      "type": "change",
+      "title": "Replace CO2 Q25/Q75 step lookup with continuous monotone affine model (BKL-086 Option A)",
+      "excerpt": "- Reason: Eliminate discontinuous `Q25`/`Q75` step-function jumps in `MixCO2Model` (live Scaleway `mix-20261223T000000Z-...`: `-155 MW` residual drop triggered a `+94.2 g/kWh` CO2 jump at `2026-12-28T11:00Z` because `effective_intensity_g_kwh` switched from `922.9` to `506.3` to `461.7 g/kWh` across `cov = 1.22 / 0.67 / 0.64`) - Change: Added optional unit-explicit fields `residual_intercept_mw_g_kwh: float | None = None` (`MW * g/kWh`) and `residual_slope_g_kwh: float | None = None` (`g/kWh`) plus `_has_residual_affine()` to `MixCO2Model` in `src/backend/app/co2.py`. Added pure-stdlib exact 2-variable NNLS fitter `_fit_nonnegative_affine(xs, ys)` (`a >= 0, b >= 0`, safe on empty/constant/negative-slope/negative-intercept cases) called inside `fit_rolling_mix()` on training rows only. `Mi…"
+    },
+    {
+      "id": "CHG-122",
+      "type": "change",
+      "title": "Upgrade CO2 residual-emission model to continuous monotone PWL curve (BKL-087)",
+      "excerpt": "- Reason: Beat both the old 3-tier step model (`46.95 g/kWh`, `123.05 g/kWh` jump @ 155 MW) and the `BKL-086` 1-line NNLS affine model (`48.53 g/kWh`, `high=63.64 g/kWh`) on the real Scaleway chronological 70/30 holdout while keeping jumps tiny (single digits, zero step jump) using pure Python stdlib - Change: Added optional `residual_curve: tuple[dict[str, float], ...] = ()` (`residual_mw`, `fossil_emissions_mw_g_kwh`) to `MixCO2Model` in `src/backend/app/co2.py` with pure-stdlib helpers `_median()`, `_pava_nondecreasing()`, `_fit_monotone_pwl_curve(xs, ys, num_bins=5)`, and `_eval_monotone_pwl()` (5 equal-count quantile bins using median `x` and median `y`, enforced monotone non-decreasing via PAVA, linear non-negative tail extrapolation). Evaluation priority in `MixCO2Model.intensity()…"
     },
     {
       "id": "DEC-001",
@@ -3163,6 +3191,90 @@
     {
       "from": "BEH-048",
       "to": "TC-015",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "REQ-004",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "REQ-006",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "REQ-007",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "REQ-028",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "TC-008",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "TC-009",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-049",
+      "to": "TC-012",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "REQ-004",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "REQ-006",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "REQ-007",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "REQ-028",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "TC-008",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "TC-009",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-050",
+      "to": "TC-012",
       "type": "tracks",
       "source": "behaviour-links"
     },
@@ -11191,6 +11303,90 @@
     {
       "from": "CHG-120",
       "to": "SUB-007",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "REQ-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "REQ-006",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "REQ-007",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "TC-008",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "TC-009",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-121",
+      "to": "TC-012",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "REQ-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "REQ-006",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "REQ-007",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "TC-008",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "TC-009",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-122",
+      "to": "TC-012",
       "type": "affects",
       "source": "changelog"
     },
