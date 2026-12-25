@@ -386,22 +386,6 @@
       "verified_by": "`src/backend/tests/test_live_runtime.py::test_bkl085_fresh_empty_sqlite_seeds_initial_calibrated_models`; `src/backend/tests/test_live_runtime.py::test_bkl085_seed_does_not_overwrite_existing_or_injected_models`"
     },
     {
-      "id": "BKL-002",
-      "type": "backlog-item",
-      "title": "Obtain Owner Electricity Maps token plus explicit ML/ETL/external-use/24-month rights and prove complete continuous 24-month required live…",
-      "excerpt": "Obtain Owner Electricity Maps token plus explicit ML/ETL/external-use/24-month rights and prove complete continuous 24-month required live history; live weather/market integration and refresh are complete (follow-up | P1 | owner)",
-      "prio": "P1",
-      "status": "blocked"
-    },
-    {
-      "id": "BKL-003",
-      "type": "backlog-item",
-      "title": "Execute weekly forecast exploration and exact-interval journeys on accepted physical Windows/Linux PC and Android browser references, inclu…",
-      "excerpt": "Execute weekly forecast exploration and exact-interval journeys on accepted physical Windows/Linux PC and Android browser references, including responsive layout/no horizontal page scroll (follow-up | P1 | coordinator)",
-      "prio": "P1",
-      "status": "open"
-    },
-    {
       "id": "BKL-023",
       "type": "backlog-item",
       "title": "Independently review and deploy safe SQLite cause diagnostics, capture the actual failed live-refresh class/category and fix only the evide…",
@@ -1120,6 +1104,24 @@
       "excerpt": "- Reason: Fresh `SEF_DATA_MODE=live` clones started with uncalibrated default models instead of the calibrated `2026-12-23` parameters, and `tools/test_export_public.py` contained literal dummy `10.x.x.x` / `ghp_...` strings that triggered `tools/export_public.py`'s own zero-hit leak scan - Change: Added `[tool.setuptools.package-data]` (`app = [\"data/*.json\"]`) in `src/backend/pyproject.toml` to package the pure parameter seed `src/backend/app/data/seed_active_models.json` (~159 KB, zero raw observations, zero personal data). Added `_INITIAL_MODEL_SEED_PATH` and `_load_initial_model_seed()` in `src/backend/app/runtime.py`; `LiveForecastRuntime.__init__()` seeds missing `renewable`, `load_price`, and `co2` models into SQLite and restores them via `model_from_dict` / `model_from_evidence`…"
     },
     {
+      "id": "CHG-118",
+      "type": "change",
+      "title": "Close BKL-003 / TC-013 on Owner physical-browser verification evidence",
+      "excerpt": "- Reason: Close the remaining `TC-013` / `REQ-019` physical-browser validation gap (`BKL-003`) based on Owner-provided desktop browser screenshots and confirmations across all 6 checklist items (including Archive & Accuracy and Android/responsive layout) on 2026-12-25 - Change: Recorded closure evidence in `handoffs/2026-12-25-bkl003-tc013-physical-browser-closure.md` for `https://sef-demo.geo-knowledge.de` (Scaleway `d7935af`, HTTP Basic Auth demo) and `http://raspberrypi.local:3000` (Raspberry Pi `d7935af`): (1) start & loading (`BEH-001`) PASS — clean load with demo banner, repo links, `168 hours · 672 intervals · live_weather_market_derived_co2`, CO2 proxy disclaimer, 24-month history note, expected `api.energy-charts.info` HTTP 503 last-good notice, and persisted forecast note; (2) c…"
+    },
+    {
+      "id": "CHG-119",
+      "type": "change",
+      "title": "Record DEC-017 (Option A) and close BKL-002 CO2 proxy decision",
+      "excerpt": "- Reason: Record the Owner's 2026-12-25 decision (**Option A**) keeping the token-free derived CO2 proxy (Energy-Charts generation mix + IPCC emission factors) as the intentional MVP/open-source standard without mandatory Electricity Maps tokens, closing `BKL-002` - Change: Added `DEC-017` (amending `DEC-016`) to `DECISIONS.md` and recorded the decision/closure in `handoffs/2026-12-25-bkl002-co2-proxy-decision-closure.md`. Rationale: mandatory Electricity Maps tokens force every self-hoster/open-source user to obtain personal accounts/tokens under restrictive free-tier ML/ETL/external-use/24-month-history rights; even with Electricity Maps, the 168-hour outlook is always a forecast (expected mix x factors), never measured future CO2 intensity; weather/residual-load uncertainty dominates (…"
+    },
+    {
+      "id": "CHG-120",
+      "type": "change",
+      "title": "Add Mermaid architecture diagram to README with CI drift test (Option 1A)",
+      "excerpt": "- Reason: Provide a concise, reader-friendly architecture overview in `README.md` that stays automatically synchronized with `04-architecture/architecture.md` without risking manual documentation drift - Change: Added a hand-grouped Mermaid `flowchart TB` diagram wrapped in `<!-- arch-diagram:start -->` / `<!-- arch-diagram:end -->` under `## Architecture & Stack` in `README.md` covering all four groups (External Data Sources, Backend, Clients & UI, Packaging & Runtime), all `SUB-001..007` submodules, and all `IF-001..008` interfaces using public-mirror-safe labels and no inline HTML. Added a 1-line cross-reference note at the bottom of `04-architecture/architecture.md` (line 7 left unchanged). Added `ArchitectureDiagramDriftTest.test_readme_mermaid_diagram_matches_architecture_ids` in `t…"
+    },
+    {
       "id": "DEC-001",
       "type": "decision",
       "title": "Adopt V-model lifecycle",
@@ -1214,6 +1216,12 @@
       "type": "decision",
       "title": "Evaluate Electricity Maps for current and historical carbon data only",
       "excerpt": "- Status: accepted (owner decision M-008, 2026-11-01) - Context: Energy-Charts v2 has no verified CO2-intensity endpoint, so a targeted carbon provider is needed for current and historical observations. The product nevertheless needs a complete internal 168-hour CO2 forecast and must not imply that commercial access or rights already exist. - Options considered: A - Electricity Maps current/history plus external forecast extended internally: mixes external and internal forecast horizons; B - Electricity Maps current/history only with the entire 168-hour forecast internal: clear data ownership and forecast boundary, with provider rights/history still to verify; C - defer and seek another source: delays the data contract. - Decision: option B. Evaluate Electricity Maps for current and histo…"
+    },
+    {
+      "id": "DEC-017",
+      "type": "decision",
+      "title": "Keep token-free derived CO2 proxy as MVP standard",
+      "excerpt": "- Status: accepted (owner decision Option A, 2026-12-25) - Context: `BKL-002` remained blocked pending an Owner Electricity Maps API token, explicit ML/ETL/external-use/24-month-history rights, and proof of continuous 24-month live CO2 history. Requiring an external provider token conflicts with the zero-token self-hosting and open-source MVP posture while the 168-hour CO2 forecast is already derived from the modelled generation mix. - Options considered: A - keep the token-free derived CO2 proxy (Energy-Charts generation mix + IPCC emission factors, explicitly labelled `derived_co2` with source limitations) as the intentional MVP/open-source standard without mandatory Electricity Maps tokens; B - require Electricity Maps tokens and rights to satisfy live-CO2 observation/history claims, c…"
     },
     {
       "id": "IF-001",
@@ -3157,108 +3165,6 @@
       "to": "TC-015",
       "type": "tracks",
       "source": "behaviour-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "REQ-001",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "REQ-002",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "REQ-003",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "REQ-004",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "REQ-028",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "RISK-002",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "TC-001",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "TC-002",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "TC-003",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "TC-005",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-002",
-      "to": "TC-006",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-003",
-      "to": "BEH-001",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-003",
-      "to": "BEH-002",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-003",
-      "to": "BEH-003",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-003",
-      "to": "BEH-004",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-003",
-      "to": "REQ-019",
-      "type": "tracks",
-      "source": "backlog-links"
-    },
-    {
-      "from": "BKL-003",
-      "to": "TC-013",
-      "type": "tracks",
-      "source": "backlog-links"
     },
     {
       "from": "BKL-023",
@@ -11085,6 +10991,210 @@
       "source": "changelog"
     },
     {
+      "from": "CHG-118",
+      "to": "BEH-001",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-009",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-010",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-037",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-038",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-040",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "BEH-041",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "REQ-019",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-118",
+      "to": "TC-013",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "DEC-016",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "DEC-017",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "REQ-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "REQ-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "REQ-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "REQ-028",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-119",
+      "to": "RISK-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-001",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-005",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-006",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-007",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "IF-008",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-001",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-004",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-005",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-006",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-120",
+      "to": "SUB-007",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
       "from": "DEC-002",
       "to": "REQ-004",
       "type": "decides",
@@ -11482,6 +11592,42 @@
     },
     {
       "from": "DEC-016",
+      "to": "RISK-002",
+      "type": "links",
+      "source": "dec-links"
+    },
+    {
+      "from": "DEC-017",
+      "to": "DEC-016",
+      "type": "amends",
+      "source": "dec-links"
+    },
+    {
+      "from": "DEC-017",
+      "to": "REQ-002",
+      "type": "decides",
+      "source": "dec-links"
+    },
+    {
+      "from": "DEC-017",
+      "to": "REQ-003",
+      "type": "decides",
+      "source": "dec-links"
+    },
+    {
+      "from": "DEC-017",
+      "to": "REQ-004",
+      "type": "decides",
+      "source": "dec-links"
+    },
+    {
+      "from": "DEC-017",
+      "to": "REQ-028",
+      "type": "decides",
+      "source": "dec-links"
+    },
+    {
+      "from": "DEC-017",
       "to": "RISK-002",
       "type": "links",
       "source": "dec-links"

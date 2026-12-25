@@ -27,6 +27,55 @@
 - **Packaging:** Docker & Docker Compose (`src/docker-compose.yml`)
 - **Engineering & Traceability Registers:** V-model artifacts (`01-requirements/` .. `08-system-validation/`), `STATE.md`, `BACKLOG.md`, `BEHAVIOUR.md`, `DECISIONS.md`, `CHANGELOG.md`, and graph tooling (`tools/`)
 
+<!-- arch-diagram:start -->
+```mermaid
+flowchart TB
+    subgraph EXT["External Data Sources"]
+        OM["Open-Meteo weather API"]
+        EC["Energy-Charts market & grid API"]
+        CO2["Derived CO2 proxy / fixture mode"]
+    end
+
+    subgraph BE["Backend (src/backend/)"]
+        SUB001["SUB-001: Source ingestion"]
+        SUB002[("SUB-002: Time-series persistence (SQLite)")]
+        SUB003["SUB-003: Weekly forecast generation"]
+        SUB004["SUB-004: Forecast learning & activation"]
+        SUB005["SUB-005: Forecast application service (FastAPI)"]
+    end
+
+    subgraph UI["Clients & UI (src/frontend/)"]
+        SUB006["SUB-006: Forecast web UI (React / ECharts)"]
+        EXTCLI["External API clients (X-API-Key)"]
+    end
+
+    subgraph PKG["Packaging & Runtime"]
+        SUB007["SUB-007: Portable product packaging (Docker Compose, x86_64 / ARM64)"]
+        PROFILES["Runtime profiles: local | cloud"]
+    end
+
+    OM -->|"IF-001"| SUB001
+    EC -->|"IF-002"| SUB001
+    CO2 -->|"IF-003"| SUB001
+
+    SUB001 <-->|"IF-004"| SUB002
+    SUB002 <-->|"IF-004"| SUB003
+    SUB002 <-->|"IF-004"| SUB004
+
+    SUB003 <-->|"IF-005"| SUB004
+    SUB005 <-->|"IF-005"| SUB003
+
+    SUB005 -->|"IF-006: /api/v1/forecast"| SUB006
+    SUB005 -->|"IF-007: /api/v1/external/forecast"| EXTCLI
+
+    SUB007 -->|"IF-008"| PROFILES
+    PROFILES -.-> BE
+    PROFILES -.-> UI
+```
+<!-- arch-diagram:end -->
+
+> *Diagram note: CI (`tools/test_build_index.py`) verifies that all `SUB-###` and `IF-###` IDs in the diagram above match `04-architecture/architecture.md` exactly.*
+
 ## Quickstart
 
 ### 1. Docker Compose (recommended)

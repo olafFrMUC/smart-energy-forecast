@@ -17,6 +17,15 @@ Machine-readable marker per record (read by tools/build_index.py; keep under the
 
 ---
 
+## [DEC-017] 2026-12-25 - Keep token-free derived CO2 proxy as MVP standard
+<!-- DEC-017 | accepted | links: DEC-016, REQ-002, REQ-003, REQ-004, REQ-028, RISK-002 -->
+- Amends: DEC-016
+- Status: accepted (owner decision Option A, 2026-12-25)
+- Context: `BKL-002` remained blocked pending an Owner Electricity Maps API token, explicit ML/ETL/external-use/24-month-history rights, and proof of continuous 24-month live CO2 history. Requiring an external provider token conflicts with the zero-token self-hosting and open-source MVP posture while the 168-hour CO2 forecast is already derived from the modelled generation mix.
+- Options considered: A - keep the token-free derived CO2 proxy (Energy-Charts generation mix + IPCC emission factors, explicitly labelled `derived_co2` with source limitations) as the intentional MVP/open-source standard without mandatory Electricity Maps tokens; B - require Electricity Maps tokens and rights to satisfy live-CO2 observation/history claims, creating onboarding friction and free-tier rights barriers for every self-hoster/open-source user.
+- Decision: option A. Keep the token-free derived CO2 proxy (Energy-Charts generation mix + IPCC emission factors, labelled `derived_co2` with source limitations in UI/API) as the intentional MVP/open-source standard. Do not require an Electricity Maps token, and make no Electricity Maps live-CO2 or 24-month Electricity Maps history claim.
+- Consequences: `BKL-002` is closed under `CHG-119`. On the 168-hour horizon, the outlook is always a forecast (expected mix x factors) rather than measured future CO2 intensity, and weather/residual-load uncertainty dominates (Pi `post_1220` live metrics: CO2 proxy MAE already down `-70.4%` to `38.4 g/kWh`, while wind MAE is `2,571 MW`, solar `835 MW`, residual load `1,949 MW`). Requiring an Electricity Maps token would force every self-hoster/open-source user to obtain their own account/token under restrictive free-tier ML/ETL/external-use/24-month-history rights. The live-CO2-history wording in `REQ-002`/`REQ-003` is intentionally superseded/scoped for this MVP by `DEC-017` (`requirements.md` is not silently edited). Optional future improvements (e.g., SMARD as a token-free market-data fallback against Energy-Charts outages, or optional user-supplied CO2 tokens) remain outside MVP and are not created as new BKL items here. `RISK-002` remains open for upstream availability and proxy/factor uncertainty.
+
 ## [DEC-014] 2026-11-01 - Explore forecast quality through lightweight measurement
 <!-- DEC-014 | accepted | links: REQ-004, REQ-006, REQ-007, OQ-004, RISK-003 -->
 - Status: accepted (owner decision M-006, 2026-11-01)

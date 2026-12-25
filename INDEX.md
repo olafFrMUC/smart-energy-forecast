@@ -4,7 +4,7 @@
 Regenerate: `python tools/build_index.py` from the project root.
 One line per entity; read this before opening any register in full.
 
-Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 117 CHG entries | 4 BKL open
+Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 120 CHG entries | 2 BKL open
 
 ## Requirements (REQ -> requirements.md)
 
@@ -41,6 +41,7 @@ Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 117 CHG entries | 4 BKL
 
 ## Decisions (DEC -> DECISIONS.md)
 
+- DEC-017 | accepted | 2026-12-25 | Keep token-free derived CO2 proxy as MVP standard | links: DEC-016, REQ-002, REQ-003, REQ-004, REQ-028, RISK-002
 - DEC-014 | accepted | 2026-11-01 | Explore forecast quality through lightweight measurement | links: REQ-004, REQ-006, REQ-007, OQ-004, RISK-003
 - DEC-015 | accepted | 2026-11-01 | Use Open-Meteo and Energy-Charts with bounded carbon-source verification | links: REQ-001, REQ-002, REQ-003, REQ-004, REQ-027, REQ-028, OQ-007, RISK-002
 - DEC-016 | accepted | 2026-11-01 | Evaluate Electricity Maps for current and historical carbon data only | links: REQ-002, REQ-003, REQ-004, REQ-029, REQ-030, OQ-007, RISK-002
@@ -89,6 +90,9 @@ Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 117 CHG entries | 4 BKL
 
 ## Change log (CHG -> CHANGELOG.md, newest first)
 
+- CHG-120 | 2026-12-25 | Add Mermaid architecture diagram to README with CI drift test (Option 1A)
+- CHG-119 | 2026-12-25 | Record DEC-017 (Option A) and close BKL-002 CO2 proxy decision
+- CHG-118 | 2026-12-25 | Close BKL-003 / TC-013 on Owner physical-browser verification evidence
 - CHG-117 | 2026-12-24 | Seed initial calibrated models on fresh live DB and fix export scanner test self-hit (BKL-085)
 - CHG-116 | 2026-12-24 | Improve archive comparison chart readability, zoom, contrast, and gap handling (BKL-084)
 - CHG-115 | 2026-12-22 | Document ecmwf_ifs025 Open-Meteo model in EN/DE Help (BKL-083)
@@ -230,8 +234,6 @@ Counts: 30 REQ | 16 DEC | 19 OQ (19 resolved) | 4 RISK | 117 CHG entries | 4 BKL
 
 ## Backlog (BKL -> BACKLOG.md, open items)
 
-- BKL-002 | P1 | blocked | Obtain Owner Electricity Maps token plus explicit ML/ETL/external-use/24-month rights and prove complete continuous 24-month required live…
-- BKL-003 | P1 | open | Execute weekly forecast exploration and exact-interval journeys on accepted physical Windows/Linux PC and Android browser references, inclu…
 - BKL-023 | P1 | open | Independently review and deploy safe SQLite cause diagnostics, capture the actual failed live-refresh class/category and fix only the evide…
 - BKL-040 | P1 | blocked | Bounded offline realized-feed-in harness is review-PASS and BKL040-01..03 are closed, but actual local/Pi readiness remains BLOCKED for mis…
 

@@ -95,3 +95,5 @@ Common scalar shapes are `datetime` (RFC 3339 UTC), `decimal`, `float`, `int`, `
 | REQ-029 | SUB-003 | IF-005 |
 | REQ-029 | SUB-005 | IF-005 |
 | REQ-030 | SUB-005 | IF-007 |
+
+> **Diagram:** The maintained Mermaid overview lives in `README.md` under *Architecture & Stack*; CI verifies that its `SUB-###` and `IF-###` IDs match this document.
