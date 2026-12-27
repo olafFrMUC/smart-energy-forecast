@@ -4,7 +4,7 @@
 Regenerate: `python tools/build_index.py` from the project root.
 One line per entity; read this before opening any register in full.
 
-Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 122 CHG entries | 2 BKL open
+Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 123 CHG entries | 2 BKL open
 
 ## Requirements (REQ -> requirements.md)
 
@@ -90,6 +90,7 @@ Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 122 CHG entries | 2 BKL
 
 ## Change log (CHG -> CHANGELOG.md, newest first)
 
+- CHG-123 | 2026-12-27 | Fix production lock pile-up with failure backoff, non-blocking stale-last-good fallback, and decoupled /health (BKL-088)
 - CHG-122 | 2026-12-26 | Upgrade CO2 residual-emission model to continuous monotone PWL curve (BKL-087)
 - CHG-121 | 2026-12-26 | Replace CO2 Q25/Q75 step lookup with continuous monotone affine model (BKL-086 Option A)
 - CHG-120 | 2026-12-25 | Add Mermaid architecture diagram to README with CI drift test (Option 1A)
@@ -291,3 +292,4 @@ Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 122 CHG entries | 2 BKL
 - BEH-048 | living | In `LiveForecastRuntime.__init__()` (`src/backend/app/runtime.py`), load bundled pure parameter seed `src/backend/app/data/seed_active_mode…
 - BEH-049 | living | In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the cont…
 - BEH-050 | living | In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the cont…
+- BEH-051 | living | In `LiveForecastRuntime` (`src/backend/app/runtime.py`), apply configurable failure backoff (`failure_backoff_seconds=300.0`, `refresh_retr…

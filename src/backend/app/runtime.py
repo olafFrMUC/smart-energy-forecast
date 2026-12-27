@@ -486,7 +486,7 @@ class CalibrationScheduler:
 
 class LiveForecastRuntime:
     """On-demand hourly market refresh, four-hour weather refresh and 13:15 next-day prices."""
-    def __init__(self, weather_factory=OpenMeteoLiveAdapter, market_factory=EnergyChartsLiveAdapter, clock=time.monotonic, repository=None, calibration_model=None, recalibration_examples=None, load_price_model=None, learning_examples=None, co2_model=None, storage_scenario=None, wall_clock=None, request_recalibration_enabled=None):
+    def __init__(self, weather_factory=OpenMeteoLiveAdapter, market_factory=EnergyChartsLiveAdapter, clock=time.monotonic, repository=None, calibration_model=None, recalibration_examples=None, load_price_model=None, learning_examples=None, co2_model=None, storage_scenario=None, wall_clock=None, request_recalibration_enabled=None, failure_backoff_seconds=300.0):
         self.weather_factory, self.market_factory, self.clock = weather_factory, market_factory, clock
         self.wall_clock = wall_clock or (lambda: datetime.now(timezone.utc))
         self.request_recalibration_enabled = (
@@ -545,6 +545,9 @@ class LiveForecastRuntime:
         self.night_intervals = []
         self.weather_loaded = float("-inf")
         self.market_loaded = float("-inf")
+        self.failure_backoff_seconds = float(failure_backoff_seconds)
+        self.refresh_retry_after = float("-inf")
+        self.last_refresh_failed = False
         self.bundle = self.repository.load_forecast()
         self.restored_after_restart = self.bundle is not None
         self.lock = Lock()
@@ -570,11 +573,40 @@ class LiveForecastRuntime:
         health["request_recalibration_enabled"] = self.request_recalibration_enabled
         return health
 
+    def _stale_bundle(self, bundle, restored_after_restart):
+        limitations = [*LIMITATIONS, "Latest refresh failed; showing last good live weather/market forecast."]
+        if restored_after_restart:
+            limitations.append("persisted forecast restored after restart/provider failure")
+        return {**bundle, "refresh_status": "stale_last_good", "source_limitations": limitations}
+
+    def cached_bundle(self):
+        """Return the last known bundle without blocking on self.lock or calling providers."""
+        bundle = self.bundle
+        if bundle is None:
+            return None
+        if self.last_refresh_failed:
+            return self._stale_bundle(bundle, self.restored_after_restart)
+        return bundle
+
     def get(self, force=False, scheduled_day=None):
-        with self.lock:
+        now = self.clock()
+        cached = self.bundle
+        if not force and cached is not None:
+            if now - self.market_loaded < 3600:
+                return cached
+            if now < self.refresh_retry_after:
+                return self._stale_bundle(cached, self.restored_after_restart)
+            if not self.lock.acquire(blocking=False):
+                return self._stale_bundle(cached, self.restored_after_restart) if self.last_refresh_failed else cached
+        else:
+            self.lock.acquire()
+        try:
             now = self.clock()
-            if not force and self.bundle is not None and now - self.market_loaded < 3600:
-                return self.bundle
+            if not force and self.bundle is not None:
+                if now - self.market_loaded < 3600:
+                    return self.bundle
+                if now < self.refresh_retry_after:
+                    return self._stale_bundle(self.bundle, self.restored_after_restart)
             refresh_stage = "weather"
             try:
                 if self.weather is None or now - self.weather_loaded >= 4 * 3600:
@@ -601,6 +633,8 @@ class LiveForecastRuntime:
                 self.bundle = bundle
                 self.restored_after_restart = False
                 self.market_loaded = now
+                self.refresh_retry_after = float("-inf")
+                self.last_refresh_failed = False
                 return bundle
             except Exception as error:
                 detail_keys = sorted(key for key in getattr(error, "details", {}) if key in SAFE_ERROR_DETAIL_KEYS)
@@ -616,13 +650,14 @@ class LiveForecastRuntime:
                     self.bundle is not None,
                 )
                 if self.bundle is not None:
-                    limitations = [*LIMITATIONS, "Latest refresh failed; showing last good live weather/market forecast."]
-                    if self.restored_after_restart:
-                        limitations.append("persisted forecast restored after restart/provider failure")
-                    return {**self.bundle, "refresh_status": "stale_last_good", "source_limitations": limitations}
+                    self.last_refresh_failed = True
+                    self.refresh_retry_after = self.clock() + self.failure_backoff_seconds
+                    return self._stale_bundle(self.bundle, self.restored_after_restart)
                 if isinstance(error, ContractError):
                     raise
                 raise ContractError("provider_unavailable", "Initial live refresh failed") from error
+        finally:
+            self.lock.release()
 
 
 def configured_bundle():

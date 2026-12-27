@@ -145,11 +145,13 @@ def test_restart_restores_persisted_forecast_stale_then_recovers():
             if type(self).calls == 1:
                 raise ContractError("provider_unavailable", "restart outage")
             return MarketFixtureAdapter(market_rows(192)).read()
-    runtime = LiveForecastRuntime(Weather, Market, repository=repository)
+    now = [0.0]
+    runtime = LiveForecastRuntime(Weather, Market, clock=lambda: now[0], repository=repository)
     restored = runtime.get()
     assert restored["refresh_status"] == "stale_last_good"
     assert "persisted forecast restored after restart/provider failure" in restored["source_limitations"]
     assert len(restored["co2_g_kwh"]) == 672
+    now[0] = 301.0
     recovered = runtime.get()
     assert recovered["refresh_status"] == "current"
     assert len(recovered["co2_g_kwh"]) == 672
@@ -270,10 +272,12 @@ def test_internal_sqlite_failure_logs_only_safe_cause_and_recovers(monkeypatch, 
             raise ContractError("integrity_error", "sensitive raw sqlite detail") from cause
 
     monkeypatch.setattr(repository, "capture_weather", fail_once)
-    runtime = LiveForecastRuntime(Weather, Market, repository=repository)
+    now = [0.0]
+    runtime = LiveForecastRuntime(Weather, Market, clock=lambda: now[0], repository=repository)
     caplog.set_level(logging.WARNING, logger="app.runtime")
 
     stale = runtime.get()
+    now[0] = 301.0
     recovered = runtime.get()
 
     assert stale["refresh_status"] == "stale_last_good"
@@ -364,9 +368,11 @@ def test_bkl026_restart_restores_active_models_for_stale_health_and_current_reco
 
     RestartMarket.calls = 0
     RestartMarket.fail_first = True
+    now = [0.0]
     restarted = LiveForecastRuntime(
         RestartWeather,
         RestartMarket,
+        clock=lambda: now[0],
         repository=repository,
         recalibration_examples=lambda: [],
         learning_examples=lambda: [],
@@ -386,6 +392,7 @@ def test_bkl026_restart_restores_active_models_for_stale_health_and_current_reco
     assert health["co2_model_version"] == models[2].version
     assert health["co2_model_status"] == "active"
 
+    now[0] = 301.0
     recovered = restarted.get()
     assert recovered["refresh_status"] == "current"
     assert_restored_bundle(recovered, models)
@@ -560,3 +567,192 @@ def test_bkl085_seed_does_not_overwrite_existing_or_injected_models():
     assert fresh_repo.get_active_model() is None
     assert fresh_repo.get_config("active_load_price_model") is None
     assert fresh_repo.get_config("active_mix_model") is None
+
+
+def test_bkl088_failure_backoff_returns_stale_without_calling_provider():
+    from app.adapters import MarketFixtureAdapter, WeatherFixtureAdapter
+    from app.domain import ContractError
+
+    weather_calls = 0
+    market_calls = 0
+
+    class Weather:
+        def read(self):
+            nonlocal weather_calls
+            weather_calls += 1
+            return WeatherFixtureAdapter(weather_payload(locations=REGION_COORDINATES), locations=REGION_COORDINATES).read()
+
+    class Market:
+        def __init__(self, start, end):
+            pass
+
+        def read(self, next_day=False):
+            nonlocal market_calls
+            market_calls += 1
+            if market_calls == 2:
+                raise ContractError("provider_unavailable", "timeout")
+            return MarketFixtureAdapter(market_rows(192)).read()
+
+    now = [0.0]
+    runtime = LiveForecastRuntime(Weather, Market, clock=lambda: now[0], failure_backoff_seconds=300.0)
+    first = runtime.get()
+    assert first["refresh_status"] == "current"
+    assert market_calls == 1
+
+    now[0] = 3601.0
+    failed = runtime.get()
+    assert failed["refresh_status"] == "stale_last_good"
+    assert "Latest refresh failed; showing last good live weather/market forecast." in failed["source_limitations"]
+    assert market_calls == 2
+
+    now[0] = 3700.0
+    during_backoff = runtime.get()
+    assert during_backoff["refresh_status"] == "stale_last_good"
+    assert "Latest refresh failed; showing last good live weather/market forecast." in during_backoff["source_limitations"]
+    assert market_calls == 2
+    assert weather_calls == 1
+
+
+def test_bkl088_recovery_after_backoff_resets_failure_state():
+    from app.adapters import MarketFixtureAdapter, WeatherFixtureAdapter
+    from app.domain import ContractError
+
+    market_calls = 0
+
+    class Weather:
+        def read(self):
+            return WeatherFixtureAdapter(weather_payload(locations=REGION_COORDINATES), locations=REGION_COORDINATES).read()
+
+    class Market:
+        def __init__(self, start, end):
+            pass
+
+        def read(self, next_day=False):
+            nonlocal market_calls
+            market_calls += 1
+            if market_calls == 2:
+                raise ContractError("provider_unavailable", "timeout")
+            return MarketFixtureAdapter(market_rows(192)).read()
+
+    now = [0.0]
+    runtime = LiveForecastRuntime(Weather, Market, clock=lambda: now[0], failure_backoff_seconds=300.0)
+    assert runtime.get()["refresh_status"] == "current"
+
+    now[0] = 3601.0
+    assert runtime.get()["refresh_status"] == "stale_last_good"
+    assert runtime.last_refresh_failed is True
+
+    now[0] = 3901.0
+    recovered = runtime.get()
+    assert recovered["refresh_status"] == "current"
+    assert market_calls == 3
+    assert runtime.last_refresh_failed is False
+    assert runtime.refresh_retry_after == float("-inf")
+
+
+def test_bkl088_concurrent_get_returns_cached_bundle_without_blocking():
+    import threading
+    import time
+    from app.adapters import MarketFixtureAdapter, WeatherFixtureAdapter
+
+    entered_refresh = threading.Event()
+    release_refresh = threading.Event()
+    market_calls = 0
+
+    class Weather:
+        def read(self):
+            return WeatherFixtureAdapter(weather_payload(locations=REGION_COORDINATES), locations=REGION_COORDINATES).read()
+
+    class Market:
+        def __init__(self, start, end):
+            pass
+
+        def read(self, next_day=False):
+            nonlocal market_calls
+            market_calls += 1
+            if market_calls == 2:
+                entered_refresh.set()
+                release_refresh.wait(timeout=5.0)
+            return MarketFixtureAdapter(market_rows(192)).read()
+
+    now = [0.0]
+    runtime = LiveForecastRuntime(Weather, Market, clock=lambda: now[0])
+    initial = runtime.get()
+    assert initial["refresh_status"] == "current"
+
+    now[0] = 3601.0
+    worker_result = {}
+
+    def run_forced():
+        worker_result["bundle"] = runtime.get(force=True)
+
+    worker = threading.Thread(target=run_forced)
+    worker.start()
+    try:
+        assert entered_refresh.wait(timeout=2.0)
+        start = time.monotonic()
+        concurrent = runtime.get()
+        elapsed = time.monotonic() - start
+        assert elapsed < 0.5
+        assert concurrent["issued_at"] == initial["issued_at"]
+        assert market_calls == 2
+    finally:
+        release_refresh.set()
+        worker.join(timeout=5.0)
+
+    assert worker_result["bundle"]["refresh_status"] == "current"
+
+
+def test_bkl088_health_endpoint_does_not_block_or_trigger_provider_refresh():
+    import threading
+    import time
+    from fastapi.testclient import TestClient
+    from app.adapters import MarketFixtureAdapter, WeatherFixtureAdapter
+    from app.service import create_app
+
+    entered_refresh = threading.Event()
+    release_refresh = threading.Event()
+    market_calls = 0
+
+    class Weather:
+        def read(self):
+            return WeatherFixtureAdapter(weather_payload(locations=REGION_COORDINATES), locations=REGION_COORDINATES).read()
+
+    class Market:
+        def __init__(self, start, end):
+            pass
+
+        def read(self, next_day=False):
+            nonlocal market_calls
+            market_calls += 1
+            if market_calls == 2:
+                entered_refresh.set()
+                release_refresh.wait(timeout=5.0)
+            return MarketFixtureAdapter(market_rows(192)).read()
+
+    now = [0.0]
+    runtime = LiveForecastRuntime(Weather, Market, clock=lambda: now[0])
+    initial = runtime.get()
+    app = create_app(bundle=initial)
+    app.state.runtime = runtime
+    client = TestClient(app)
+
+    now[0] = 3601.0
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert market_calls == 1
+
+    worker = threading.Thread(target=lambda: runtime.get(force=True))
+    worker.start()
+    try:
+        assert entered_refresh.wait(timeout=2.0)
+        start = time.monotonic()
+        blocked_health = client.get("/health")
+        elapsed = time.monotonic() - start
+        assert elapsed < 0.5
+        assert blocked_health.status_code == 200
+        assert blocked_health.json()["status"] == "ready"
+    finally:
+        release_refresh.set()
+        worker.join(timeout=5.0)

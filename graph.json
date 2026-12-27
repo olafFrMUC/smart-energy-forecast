@@ -402,6 +402,14 @@
       "verified_by": "`src/backend/tests/test_co2.py::test_bkl087_pwl_continuity_around_every_knot_and_monotonicity_with_tails`; `src/backend/tests/test_co2.py::test_bkl087_pwl_backward_compat_for_v1_3tier_and_bkl086_affine_payloads`; `src/backend/tests/test_co2.py::test_bkl087_pwl_beats_affine_on_curved_holdout_and_activates`; `src/backend/tests/test_co2.py::test_bkl087_pwl_preserves_storage_and_trade_composition`; `src/backend/tests/test_co2.py::test_bkl087_pwl_handles_degenerate_inputs_and_pava_repairs_inversions`"
     },
     {
+      "id": "BEH-051",
+      "type": "behaviour",
+      "title": "In `LiveForecastRuntime` (`src/backend/app/runtime.py`), apply configurable failure backoff (`failure_backoff_seconds=300.0`, `refresh_retr…",
+      "excerpt": "In `LiveForecastRuntime` (`src/backend/app/runtime.py`), apply configurable failure backoff (`failure_backoff_seconds=300.0`, `refresh_retry_after`) and non-blocking `self.lock.acquire(blocking=False)` for `not force` requests when a cached bundle exists, immediately returning `stale_last_good` (with failure limitation and restart note when applicable) during backoff or when another refresh holds `self.lock` instead of piling up behind hanging upstream sockets; expose `cached_bundle()` without lock blocking or provider calls and decouple `/health` (`src/backend/app/service.py`) from triggering external refreshes while preserving `/health` JSON schema and `ready`/`failed` semantics; shorten `fetch_json()` timeout (`src/backend/app/adapters.py`) from `30` to `10` seconds and set `timeout=5`…",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_live_runtime.py::test_bkl088_failure_backoff_returns_stale_without_calling_provider`; `src/backend/tests/test_live_runtime.py::test_bkl088_recovery_after_backoff_resets_failure_state`; `src/backend/tests/test_live_runtime.py::test_bkl088_concurrent_get_returns_cached_bundle_without_blocking`; `src/backend/tests/test_live_runtime.py::test_bkl088_health_endpoint_does_not_block_or_trigger_provider_refresh`; `src/backend/tests/test_api.py::test_initial_live_failure_retries_runtime_and_recovers`"
+    },
+    {
       "id": "BKL-023",
       "type": "backlog-item",
       "title": "Independently review and deploy safe SQLite cause diagnostics, capture the actual failed live-refresh class/category and fix only the evide…",
@@ -1148,6 +1156,12 @@
       "type": "change",
       "title": "Upgrade CO2 residual-emission model to continuous monotone PWL curve (BKL-087)",
       "excerpt": "- Reason: Beat both the old 3-tier step model (`46.95 g/kWh`, `123.05 g/kWh` jump @ 155 MW) and the `BKL-086` 1-line NNLS affine model (`48.53 g/kWh`, `high=63.64 g/kWh`) on the real Scaleway chronological 70/30 holdout while keeping jumps tiny (single digits, zero step jump) using pure Python stdlib - Change: Added optional `residual_curve: tuple[dict[str, float], ...] = ()` (`residual_mw`, `fossil_emissions_mw_g_kwh`) to `MixCO2Model` in `src/backend/app/co2.py` with pure-stdlib helpers `_median()`, `_pava_nondecreasing()`, `_fit_monotone_pwl_curve(xs, ys, num_bins=5)`, and `_eval_monotone_pwl()` (5 equal-count quantile bins using median `x` and median `y`, enforced monotone non-decreasing via PAVA, linear non-negative tail extrapolation). Evaluation priority in `MixCO2Model.intensity()…"
+    },
+    {
+      "id": "CHG-123",
+      "type": "change",
+      "title": "Fix production lock pile-up with failure backoff, non-blocking stale-last-good fallback, and decoupled /health (BKL-088)",
+      "excerpt": "- Reason: Production backend hit `PIDS = 314`, `unhealthy`, and UI stuck at `Loading forecast...` because `LiveForecastRuntime.get()` held `self.lock` across hanging upstream `urlopen(..., timeout=30)` calls (including `api.energy-charts.info` timeouts) without failure backoff, while `/health` triggered blocking refreshes with no client timeout in the Docker healthcheck - Change: Updated `LiveForecastRuntime` (`src/backend/app/runtime.py`) with configurable `failure_backoff_seconds=300.0`, `self.refresh_retry_after = float(\"-inf\")`, `self.last_refresh_failed = False`, `_stale_bundle()`, and lock-free `cached_bundle()`. On refresh failure with a cached bundle, sets `last_refresh_failed = True` and `refresh_retry_after = self.clock() + self.failure_backoff_seconds`; on refresh success, rese…"
     },
     {
       "id": "DEC-001",
@@ -3275,6 +3289,36 @@
     {
       "from": "BEH-050",
       "to": "TC-012",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-051",
+      "to": "REQ-003",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-051",
+      "to": "REQ-023",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-051",
+      "to": "REQ-027",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-051",
+      "to": "TC-005",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-051",
+      "to": "TC-014",
       "type": "tracks",
       "source": "behaviour-links"
     },
@@ -11387,6 +11431,36 @@
     {
       "from": "CHG-122",
       "to": "TC-012",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-123",
+      "to": "REQ-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-123",
+      "to": "REQ-023",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-123",
+      "to": "REQ-027",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-123",
+      "to": "TC-005",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-123",
+      "to": "TC-014",
       "type": "affects",
       "source": "changelog"
     },

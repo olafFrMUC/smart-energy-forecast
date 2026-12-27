@@ -83,9 +83,12 @@ def test_initial_live_failure_retries_runtime_and_recovers(monkeypatch, caplog):
     monkeypatch.setattr("app.service.LiveForecastRuntime", lambda: runtime)
     client = TestClient(create_app())
     assert client.get("/health").json()["status"] == "failed"
-    assert client.get("/health").json()["status"] == "ready"
+    assert client.get("/health").json()["status"] == "failed"
+    assert runtime.calls == 1
+    assert client.get("/api/v1/forecast").status_code == 503
     response = client.get("/api/v1/forecast")
     assert response.status_code == 200 and len(response.json()["co2_g_kwh"]) == 672
+    assert client.get("/health").json()["status"] == "ready"
     assert "Initial live forecast startup failed" in caplog.text
 
 

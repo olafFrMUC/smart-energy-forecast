@@ -100,7 +100,12 @@ def create_app(bundle=None, access: AccessControl | None = None, with_ui: bool =
 
     @app.get("/health", tags=["runtime"])
     def health():
-        bundle = current_bundle()
+        if app.state.runtime is not None and hasattr(app.state.runtime, "cached_bundle"):
+            bundle = app.state.runtime.cached_bundle()
+            if bundle is None:
+                bundle = app.state.bundle
+        else:
+            bundle = app.state.bundle
         recalibration = app.state.runtime.recalibration_health(app.state.scheduler) if app.state.runtime is not None and hasattr(app.state.runtime, "recalibration_health") else _disabled_recalibration_health(bundle, request_recalibration_enabled=getattr(app.state.runtime, "request_recalibration_enabled", False) if app.state.runtime is not None else False)
         return {"status": "ready" if bundle is not None else "failed", "profile": os.getenv("SEF_PROFILE", "local"), "data_mode": bundle["data_mode"] if bundle is not None else "live_unavailable", "source_limitations": bundle.get("source_limitations", []) if bundle is not None else ["Initial live provider refresh failed."], "calibration_version": bundle.get("calibration_version") if bundle is not None else None, "calibration_status": bundle.get("calibration_status") if bundle is not None else None, "load_price_version": bundle.get("load_price_version") if bundle is not None else None, "load_price_status": bundle.get("load_price_status") if bundle is not None else None, "co2_model_version": bundle.get("co2_model_version") if bundle is not None else None, "co2_model_status": bundle.get("co2_model_status") if bundle is not None else None, "storage_scenario": bundle.get("storage_scenario") if bundle is not None else None, "co2_guard_status": bundle.get("co2_guard_status") if bundle is not None else None, "recalibration": recalibration}
 

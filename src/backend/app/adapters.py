@@ -23,7 +23,7 @@ CARRIER_FIELDS = {
 
 def fetch_json(url: str) -> dict:
     try:
-        with urlopen(url, timeout=30) as response:
+        with urlopen(url, timeout=10) as response:
             return json.load(response)
     except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
         raise ContractError("provider_unavailable", "Provider request failed", {"url_class": url.split("?", 1)[0]}) from error

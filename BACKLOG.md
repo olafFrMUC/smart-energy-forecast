@@ -2,7 +2,7 @@
 
 Single source for open work items. Query: `python tools/query_graph.py backlog`.
 
-**Next free BKL id: BKL-088** — IDs are sequential and never reused.
+**Next free BKL id: BKL-089** — IDs are sequential and never reused.
 
 ## Register
 
