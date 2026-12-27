@@ -18,7 +18,7 @@
 - **168-hour / 15-minute forecasts** for German (`DE-LU`) day-ahead/estimated electricity prices (plus configurable retail tariff components), solar/wind/biomass/run-of-river generation, grid load, residual load, and derived CO2 intensity.
 - **Self-learning & guarded recalibration** with chronological holdout validation, composite target guards, and a deterministic SQLite run/lease ledger.
 - **Bilingual (`EN` / `DE`) web UI** with interactive ECharts visualizations, exact-interval inspection, charging-window recommendations, built-in help, and a read-only prospective archive & live-accuracy view.
-- **Fixture and live modes** (`SEF_DATA_MODE=fixture` for deterministic offline execution; `SEF_DATA_MODE=live` for public Open-Meteo and Energy-Charts feeds).
+- **Fixture and live modes** (`SEF_DATA_MODE=fixture` for deterministic offline execution; `SEF_DATA_MODE=live` for public Open-Meteo and Energy-Charts feeds, with automatic SMARD.de fallback).
 
 ## Architecture & Stack
 
@@ -33,6 +33,7 @@ flowchart TB
     subgraph EXT["External Data Sources"]
         OM["Open-Meteo weather API"]
         EC["Energy-Charts market & grid API"]
+        SMARD["SMARD.de fallback API (Bundesnetzagentur)"]
         CO2["Derived CO2 proxy / fixture mode"]
     end
 
@@ -56,6 +57,7 @@ flowchart TB
 
     OM -->|"IF-001"| SUB001
     EC -->|"IF-002"| SUB001
+    SMARD -.->|"IF-002 fallback"| SUB001
     CO2 -->|"IF-003"| SUB001
 
     SUB001 <-->|"IF-004"| SUB002
@@ -131,11 +133,11 @@ python -m pytest tools/
 When running in `SEF_DATA_MODE=live`, public data is retrieved from:
 
 - **Weather data:** [Open-Meteo](https://open-meteo.com/) — licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- **Electricity market & generation data:** [Energy-Charts](https://energy-charts.info/) (Fraunhofer ISE) — licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Electricity market & generation data:** [Energy-Charts](https://energy-charts.info/) (Fraunhofer ISE) — licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with automatic fallback to [SMARD.de](https://www.smard.de/) (Bundesnetzagentur, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) when Energy-Charts is unavailable.
 
 ### Honesty & Scope Notice
 
-- **Derived CO2 proxy:** CO2 intensity is internally derived from the Energy-Charts generation mix and IPCC emission factors. It is a **carrier-mix proxy**, not measured real-time grid carbon intensity.
+- **Derived CO2 proxy:** CO2 intensity is internally derived from the active market generation mix (Energy-Charts, or SMARD.de fallback) and IPCC emission factors. It is a **carrier-mix proxy**, not measured real-time grid carbon intensity.
 - **Experimental forecasts:** All forecasts are experimental and provided for engineering demonstration without accuracy guarantees or warranty.
 - **R2 EV/charging scope:** Vehicle integration and automated charging control remain concept-only in the V-model registers and are not part of the R1 runtime.
 

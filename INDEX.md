@@ -4,7 +4,7 @@
 Regenerate: `python tools/build_index.py` from the project root.
 One line per entity; read this before opening any register in full.
 
-Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 124 CHG entries | 2 BKL open
+Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 125 CHG entries | 2 BKL open
 
 ## Requirements (REQ -> requirements.md)
 
@@ -90,6 +90,7 @@ Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 124 CHG entries | 2 BKL
 
 ## Change log (CHG -> CHANGELOG.md, newest first)
 
+- CHG-125 | 2026-12-27 | Document SMARD.de fallback in README Mermaid diagram and IF-002
 - CHG-124 | 2026-12-27 | Add token-free SMARD.de fallback adapter behind IF-002 (BKL-089)
 - CHG-123 | 2026-12-27 | Fix production lock pile-up with failure backoff, non-blocking stale-last-good fallback, and decoupled /health (BKL-088)
 - CHG-122 | 2026-12-26 | Upgrade CO2 residual-emission model to continuous monotone PWL curve (BKL-087)

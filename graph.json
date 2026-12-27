@@ -1178,6 +1178,12 @@
       "excerpt": "- Reason: Provide automatic, token-free German (`DE`/`DE-LU`) market/grid fallback from SMARD.de (Bundesnetzagentur, CC BY 4.0) when `api.energy-charts.info` is unavailable (`provider_unavailable`), verified feasible in `research/2026-12-27-smard-fallback-feasibility.md` - Change: Added `SmardLiveAdapter`, `SMARD_BASE_URL`, `SMARD_SERIES`, `SMARD_REQUIRED_SERIES`, and `FallbackMarketAdapter` in `src/backend/app/adapters.py` (pure Python stdlib). `SmardLiveAdapter` downloads only overlapping weekly `index_quarterhour.json` chunks, converts MWh/15min generation/load series by `× 4.0` to `MW`, leaves `day_ahead_price` (`4169`) in `EUR_MWH`, respects `next_day` price cutoff, skips `None`/lagging `solar` (`4068`) entries without fabricating zeros (live probe confirmed ~25h lag in both `index_q…"
     },
     {
+      "id": "CHG-125",
+      "type": "change",
+      "title": "Document SMARD.de fallback in README Mermaid diagram and IF-002",
+      "excerpt": "- Reason: Following `BKL-089` / `CHG-124`, the README Mermaid architecture diagram, README data-source attribution, and `04-architecture/architecture.md` `IF-002` still listed only Energy-Charts (the CI drift test only validates `SUB-###` and `IF-###` IDs). - Change: Added `SMARD[\"SMARD.de fallback API (Bundesnetzagentur)\"]` with dashed `IF-002 fallback` edge to `SUB-001` in `README.md`, updated README Overview and Data Sources attribution (`CC BY 4.0`) plus CO2-proxy wording, and updated `04-architecture/architecture.md` `IF-002` to document `FallbackMarketAdapter` / `SmardLiveAdapter` semantics (line 7 left untouched). - Affected artifacts: SUB-001, IF-002, BEH-052, REQ-002, REQ-003, REQ-027, `README.md`, `04-architecture/architecture.md`, `handoffs/2026-12-27-smard-docs-and-diagram-syn…"
+    },
+    {
       "id": "DEC-001",
       "type": "decision",
       "title": "Adopt V-model lifecycle",
@@ -1287,7 +1293,7 @@
     {
       "id": "IF-002",
       "type": "interface",
-      "excerpt": "- **Parties/version:** SUB-001 to a replaceable Energy-Charts adapter; market contract `v1`. - **Request/response:** `MarketQuery{start:datetime, end:datetime, series:string[]}` to `MarketPoint[]{ts, series, carrier:string|null, value:decimal, unit:MW|EUR_MWH, source_field:string, origin:Origin}`. `series` covers load, each source-available German carrier, import, export and day-ahead price; import/export use labelled `cbpf` semantics. - **Error/empty/partial:** `provider_unavailable`, `schema_error` and `missing_required_series` are typed. Empty required carrier sets fail. A partial update is marked failed and never substituted with fabricated values. Source-unsupported imports/exports require a recorded verified limitation; other missing required carriers fail."
+      "excerpt": "- **Parties/version:** SUB-001 to a replaceable Energy-Charts adapter, wrapped by `FallbackMarketAdapter` with token-free `SmardLiveAdapter` (SMARD.de / Bundesnetzagentur, CC BY 4.0) on `provider_unavailable`; market contract `v1`. - **Request/response:** `MarketQuery{start:datetime, end:datetime, series:string[]}` to `MarketPoint[]{ts, series, carrier:string|null, value:decimal, unit:MW|EUR_MWH, source_field:string, origin:Origin}`. `series` covers load, each source-available German carrier, import, export and day-ahead price; import/export use labelled `cbpf` semantics. SMARD.de fallback converts quarter-hour `MWh/15min` energy values via `× 4.0` to `MW`, leaves `day_ahead_price` (`4169`) in `EUR_MWH`, omits unavailable cross-border `cbpf` / optional `nuclear`, skips lagging `solar` gap…"
     },
     {
       "id": "IF-003",
@@ -11535,6 +11541,36 @@
     {
       "from": "CHG-124",
       "to": "RISK-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-125",
+      "to": "IF-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-125",
+      "to": "REQ-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-125",
+      "to": "REQ-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-125",
+      "to": "REQ-027",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-125",
+      "to": "SUB-001",
       "type": "affects",
       "source": "changelog"
     },
