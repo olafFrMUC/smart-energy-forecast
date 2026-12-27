@@ -410,6 +410,14 @@
       "verified_by": "`src/backend/tests/test_live_runtime.py::test_bkl088_failure_backoff_returns_stale_without_calling_provider`; `src/backend/tests/test_live_runtime.py::test_bkl088_recovery_after_backoff_resets_failure_state`; `src/backend/tests/test_live_runtime.py::test_bkl088_concurrent_get_returns_cached_bundle_without_blocking`; `src/backend/tests/test_live_runtime.py::test_bkl088_health_endpoint_does_not_block_or_trigger_provider_refresh`; `src/backend/tests/test_api.py::test_initial_live_failure_retries_runtime_and_recovers`"
     },
     {
+      "id": "BEH-052",
+      "type": "behaviour",
+      "title": "Behind `IF-002`, `FallbackMarketAdapter` wraps `EnergyChartsLiveAdapter` (primary) and token-free `SmardLiveAdapter` (Bundesnetzagentur, CC…",
+      "excerpt": "Behind `IF-002`, `FallbackMarketAdapter` wraps `EnergyChartsLiveAdapter` (primary) and token-free `SmardLiveAdapter` (Bundesnetzagentur, CC BY 4.0 fallback) as `default_market_factory` in `LiveForecastRuntime` (`src/backend/app/runtime.py`), falling back exclusively on `ContractError(\"provider_unavailable\")` (never swallowing `schema_error`); `SmardLiveAdapter` fetches only overlapping weekly `index_quarterhour.json` chunks, converts MWh/15min generation/load series by `× 4.0` to `MW`, leaves `day_ahead_price` (`4169`) in `EUR_MWH`, respects `next_day` price cutoff, skips `None`/lagging `solar` (`4068`) entries without fabricating zeros, labels `source_field=smard:{filter_id}`, raises `missing_required_series` if core series are absent, and records the honest SMARD.de fallback attribution…",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_smard_adapter.py::test_smard_adapter_converts_mwh_quarterhour_to_mw_and_preserves_price_unit`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_respects_next_day_cutoff_for_prices`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_allows_lagging_solar_without_fabricating_zeros`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_raises_when_required_core_series_missing`; `src/backend/tests/test_smard_adapter.py::test_fallback_market_adapter_primary_fallback_and_schema_passthrough`; `src/backend/tests/test_smard_adapter.py::test_smard_fallback_end_to_end_with_forecaster_and_runtime_limitation`; `src/backend/tests/test_smard_adapter.py::test_default_market_factory_wires_fallback_adapter`"
+    },
+    {
       "id": "BKL-023",
       "type": "backlog-item",
       "title": "Independently review and deploy safe SQLite cause diagnostics, capture the actual failed live-refresh class/category and fix only the evide…",
@@ -1162,6 +1170,12 @@
       "type": "change",
       "title": "Fix production lock pile-up with failure backoff, non-blocking stale-last-good fallback, and decoupled /health (BKL-088)",
       "excerpt": "- Reason: Production backend hit `PIDS = 314`, `unhealthy`, and UI stuck at `Loading forecast...` because `LiveForecastRuntime.get()` held `self.lock` across hanging upstream `urlopen(..., timeout=30)` calls (including `api.energy-charts.info` timeouts) without failure backoff, while `/health` triggered blocking refreshes with no client timeout in the Docker healthcheck - Change: Updated `LiveForecastRuntime` (`src/backend/app/runtime.py`) with configurable `failure_backoff_seconds=300.0`, `self.refresh_retry_after = float(\"-inf\")`, `self.last_refresh_failed = False`, `_stale_bundle()`, and lock-free `cached_bundle()`. On refresh failure with a cached bundle, sets `last_refresh_failed = True` and `refresh_retry_after = self.clock() + self.failure_backoff_seconds`; on refresh success, rese…"
+    },
+    {
+      "id": "CHG-124",
+      "type": "change",
+      "title": "Add token-free SMARD.de fallback adapter behind IF-002 (BKL-089)",
+      "excerpt": "- Reason: Provide automatic, token-free German (`DE`/`DE-LU`) market/grid fallback from SMARD.de (Bundesnetzagentur, CC BY 4.0) when `api.energy-charts.info` is unavailable (`provider_unavailable`), verified feasible in `research/2026-12-27-smard-fallback-feasibility.md` - Change: Added `SmardLiveAdapter`, `SMARD_BASE_URL`, `SMARD_SERIES`, `SMARD_REQUIRED_SERIES`, and `FallbackMarketAdapter` in `src/backend/app/adapters.py` (pure Python stdlib). `SmardLiveAdapter` downloads only overlapping weekly `index_quarterhour.json` chunks, converts MWh/15min generation/load series by `× 4.0` to `MW`, leaves `day_ahead_price` (`4169`) in `EUR_MWH`, respects `next_day` price cutoff, skips `None`/lagging `solar` (`4068`) entries without fabricating zeros (live probe confirmed ~25h lag in both `index_q…"
     },
     {
       "id": "DEC-001",
@@ -3319,6 +3333,36 @@
     {
       "from": "BEH-051",
       "to": "TC-014",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-052",
+      "to": "IF-002",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-052",
+      "to": "REQ-002",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-052",
+      "to": "REQ-003",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-052",
+      "to": "REQ-027",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-052",
+      "to": "RISK-002",
       "type": "tracks",
       "source": "behaviour-links"
     },
@@ -11461,6 +11505,36 @@
     {
       "from": "CHG-123",
       "to": "TC-014",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-124",
+      "to": "IF-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-124",
+      "to": "REQ-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-124",
+      "to": "REQ-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-124",
+      "to": "REQ-027",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-124",
+      "to": "RISK-002",
       "type": "affects",
       "source": "changelog"
     },

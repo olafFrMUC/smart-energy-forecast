@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -19,6 +19,20 @@ CARRIER_FIELDS = {
     "hydro_reservoir": "hydro_water_reservoir", "hydro_pumped_storage": "hydro_pumped_storage",
     "waste": "waste", "other": "others",
 }
+SMARD_BASE_URL = "https://www.smard.de/app/chart_data"
+SMARD_SERIES: tuple[tuple[str, int, float, str], ...] = (
+    ("load", 410, 4.0, "MW"),
+    ("wind_onshore", 4067, 4.0, "MW"),
+    ("wind_offshore", 1225, 4.0, "MW"),
+    ("solar", 4068, 4.0, "MW"),
+    ("biomass", 4066, 4.0, "MW"),
+    ("hydro", 1226, 4.0, "MW"),
+    ("gas", 4071, 4.0, "MW"),
+    ("coal", 4069, 4.0, "MW"),
+    ("lignite", 1223, 4.0, "MW"),
+    ("day_ahead_price", 4169, 1.0, "EUR_MWH"),
+)
+SMARD_REQUIRED_SERIES = ("load", "wind_onshore", "wind_offshore", "biomass", "hydro", "gas", "coal", "day_ahead_price")
 
 
 def fetch_json(url: str) -> dict:
@@ -182,6 +196,96 @@ class EnergyChartsLiveAdapter:
             if value is not None:
                 points.append(MarketPoint(utc(row["timestamp"]), "day_ahead_price", value, "EUR_MWH", "day_ahead_price"))
         return points
+
+
+class SmardLiveAdapter:
+    """Token-free Bundesnetzagentur SMARD.de quarter-hour fallback adapter (CC BY 4.0)."""
+
+    def __init__(self, start, end, transport=fetch_json):
+        self.start, self.end, self.transport = utc(start), utc(end), transport
+
+    @staticmethod
+    def _select_chunks(timestamps: list[int], start_ms: int, end_ms: int) -> list[int]:
+        if not timestamps:
+            return []
+        ordered = sorted(timestamps)
+        week_ms = 7 * 24 * 3600 * 1000
+        selected = [
+            ts for index, ts in enumerate(ordered)
+            if ts <= end_ms and (ordered[index + 1] if index + 1 < len(ordered) else ts + week_ms) > start_ms
+        ]
+        if not selected and ordered[-1] <= end_ms:
+            selected = [ordered[-1]]
+        return selected
+
+    def _fetch_series(self, filter_id: int) -> list:
+        index = self.transport(f"{SMARD_BASE_URL}/{filter_id}/DE/index_quarterhour.json")
+        if not isinstance(index, dict) or not isinstance(index.get("timestamps"), list):
+            raise ContractError("schema_error", "Invalid SMARD index payload", {"series": str(filter_id)})
+        start_ms = int(self.start.timestamp() * 1000)
+        end_ms = int(self.end.timestamp() * 1000)
+        chunks = self._select_chunks(index["timestamps"], start_ms, end_ms)
+        if not chunks:
+            return []
+        rows: list = []
+        for chunk_ts in chunks:
+            payload = self.transport(f"{SMARD_BASE_URL}/{filter_id}/DE/{filter_id}_DE_quarterhour_{chunk_ts}.json")
+            if not isinstance(payload, dict) or not isinstance(payload.get("series"), list):
+                raise ContractError("schema_error", "Invalid SMARD chunk payload", {"series": str(filter_id)})
+            rows.extend(payload["series"])
+        return rows
+
+    def read(self, next_day: bool = False) -> list[MarketPoint]:
+        points: list[MarketPoint] = []
+        present: set[str] = set()
+        for series, filter_id, factor, unit in SMARD_SERIES:
+            rows = self._fetch_series(filter_id)
+            carrier = series if series not in ("load", "day_ahead_price") else None
+            source_field = f"smard:{filter_id}"
+            for entry in rows:
+                if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                    raise ContractError("schema_error", "Invalid SMARD series entry", {"series": series})
+                ts_ms, value = entry
+                if value is None:
+                    continue
+                timestamp = datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
+                if series == "day_ahead_price" and next_day:
+                    if timestamp < self.start:
+                        continue
+                elif not (self.start <= timestamp <= self.end):
+                    continue
+                points.append(MarketPoint(timestamp, series, float(value) * factor, unit, source_field, carrier, "source_copy"))
+                present.add(series)
+        missing = sorted(set(SMARD_REQUIRED_SERIES) - present)
+        if missing:
+            raise ContractError("missing_required_series", "Required SMARD series missing", {"series": missing})
+        return points
+
+
+class FallbackMarketAdapter:
+    """Wraps a primary IF-002 market adapter with fallback on provider_unavailable."""
+
+    def __init__(self, primary, fallback, primary_name: str = "energy_charts", fallback_name: str = "smard"):
+        self.primary = primary
+        self.fallback = fallback
+        self.primary_name = primary_name
+        self.fallback_name = fallback_name
+        self.used_fallback = False
+        self.provider_name = primary_name
+
+    def read(self, next_day: bool = False) -> list[MarketPoint]:
+        try:
+            points = self.primary.read(next_day=next_day)
+            self.used_fallback = False
+            self.provider_name = self.primary_name
+            return points
+        except ContractError as error:
+            if error.code != "provider_unavailable":
+                raise
+            points = self.fallback.read(next_day=next_day)
+            self.used_fallback = True
+            self.provider_name = self.fallback_name
+            return points
 
 
 def interpolate_weather(samples: list[WeatherSample]) -> list[WeatherSample]:

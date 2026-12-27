@@ -13,7 +13,7 @@ from threading import Event, Lock, Thread
 from typing import cast
 from zoneinfo import ZoneInfo
 
-from .adapters import EnergyChartsLiveAdapter, OpenMeteoLiveAdapter
+from .adapters import EnergyChartsLiveAdapter, FallbackMarketAdapter, OpenMeteoLiveAdapter, SmardLiveAdapter
 from .calibration import CalibrationModel, guarded_recalibrate, model_from_dict
 from .domain import CarbonPoint, ContractError, jsonable, utc
 from .forecast import ForecastInput, WeeklyForecaster
@@ -29,6 +29,14 @@ LIMITATIONS = [
     "CO2 is internally estimated from Energy-Charts generation mix and IPCC emission factors (derived proxy, not measured grid carbon intensity).",
     "A complete continuous 24-month live history is not proven by bounded boundary requests.",
 ]
+SMARD_FALLBACK_LIMITATION = (
+    "Market/grid data served via SMARD.de fallback (Bundesnetzagentur, CC BY 4.0) "
+    "while Energy-Charts is unavailable."
+)
+
+
+def default_market_factory(start, end):
+    return FallbackMarketAdapter(EnergyChartsLiveAdapter(start, end), SmardLiveAdapter(start, end))
 
 BERLIN = ZoneInfo("Europe/Berlin")
 CALIBRATION_FAMILIES = ("renewable", "load_price", "co2")
@@ -486,7 +494,7 @@ class CalibrationScheduler:
 
 class LiveForecastRuntime:
     """On-demand hourly market refresh, four-hour weather refresh and 13:15 next-day prices."""
-    def __init__(self, weather_factory=OpenMeteoLiveAdapter, market_factory=EnergyChartsLiveAdapter, clock=time.monotonic, repository=None, calibration_model=None, recalibration_examples=None, load_price_model=None, learning_examples=None, co2_model=None, storage_scenario=None, wall_clock=None, request_recalibration_enabled=None, failure_backoff_seconds=300.0):
+    def __init__(self, weather_factory=OpenMeteoLiveAdapter, market_factory=default_market_factory, clock=time.monotonic, repository=None, calibration_model=None, recalibration_examples=None, load_price_model=None, learning_examples=None, co2_model=None, storage_scenario=None, wall_clock=None, request_recalibration_enabled=None, failure_backoff_seconds=300.0):
         self.weather_factory, self.market_factory, self.clock = weather_factory, market_factory, clock
         self.wall_clock = wall_clock or (lambda: datetime.now(timezone.utc))
         self.request_recalibration_enabled = (
@@ -548,6 +556,7 @@ class LiveForecastRuntime:
         self.failure_backoff_seconds = float(failure_backoff_seconds)
         self.refresh_retry_after = float("-inf")
         self.last_refresh_failed = False
+        self.market_provider_fallback = False
         self.bundle = self.repository.load_forecast()
         self.restored_after_restart = self.bundle is not None
         self.lock = Lock()
@@ -574,7 +583,10 @@ class LiveForecastRuntime:
         return health
 
     def _stale_bundle(self, bundle, restored_after_restart):
-        limitations = [*LIMITATIONS, "Latest refresh failed; showing last good live weather/market forecast."]
+        limitations = [*LIMITATIONS]
+        if self.market_provider_fallback or SMARD_FALLBACK_LIMITATION in (bundle.get("source_limitations") or ()):
+            limitations.append(SMARD_FALLBACK_LIMITATION)
+        limitations.append("Latest refresh failed; showing last good live weather/market forecast.")
         if restored_after_restart:
             limitations.append("persisted forecast restored after restart/provider failure")
         return {**bundle, "refresh_status": "stale_last_good", "source_limitations": limitations}
@@ -618,7 +630,9 @@ class LiveForecastRuntime:
                 berlin = issued.astimezone(BERLIN)
                 next_day = (berlin.hour, berlin.minute) >= (13, 15)
                 refresh_stage = "market"
-                market = self.market_factory(issued - timedelta(hours=24), issued + timedelta(hours=48)).read(next_day=next_day)
+                market_adapter = self.market_factory(issued - timedelta(hours=24), issued + timedelta(hours=48))
+                market = market_adapter.read(next_day=next_day)
+                used_fallback = bool(getattr(market_adapter, "used_fallback", False))
                 refresh_stage = "internal"
                 run_id = issued.isoformat()
                 self.repository.capture_weather(self.weather, run_id)
@@ -628,9 +642,11 @@ class LiveForecastRuntime:
                     self.recalibration.run(calibration_day, issued, self.recalibration_examples, self.learning_examples)
                 carbon = [CarbonPoint(issued + timedelta(hours=index), 0, "derived-development-no-electricity-maps", "derived") for index in range(168)]
                 bundle = WeeklyForecaster().generate(ForecastInput(issued, self.weather, market, carbon, model_version="live-weather-market-v1", renewable_model=self.calibration_model, price_model=self.load_price_model, co2_model=self.co2_model, storage_scenario=self.storage_scenario, night_intervals=getattr(self, "night_intervals", [])))
-                bundle.update(data_mode="live_weather_market_derived_co2", source_limitations=LIMITATIONS, refresh_status="current", refresh_policy="weather_4h_market_hourly_carbon_hourly_next_day_13_15_Europe_Berlin", co2_guard_status=self.mix_guard_status)
+                limitations = [*LIMITATIONS, SMARD_FALLBACK_LIMITATION] if used_fallback else list(LIMITATIONS)
+                bundle.update(data_mode="live_weather_market_derived_co2", source_limitations=limitations, refresh_status="current", refresh_policy="weather_4h_market_hourly_carbon_hourly_next_day_13_15_Europe_Berlin", co2_guard_status=self.mix_guard_status)
                 self.repository.replace_forecast(issued, cast(dict, jsonable(bundle)))
                 self.bundle = bundle
+                self.market_provider_fallback = used_fallback
                 self.restored_after_restart = False
                 self.market_loaded = now
                 self.refresh_retry_after = float("-inf")
