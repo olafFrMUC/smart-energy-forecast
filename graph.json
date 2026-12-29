@@ -418,6 +418,14 @@
       "verified_by": "`src/backend/tests/test_smard_adapter.py::test_smard_adapter_converts_mwh_quarterhour_to_mw_and_preserves_price_unit`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_respects_next_day_cutoff_for_prices`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_allows_lagging_solar_without_fabricating_zeros`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_raises_when_required_core_series_missing`; `src/backend/tests/test_smard_adapter.py::test_fallback_market_adapter_primary_fallback_and_schema_passthrough`; `src/backend/tests/test_smard_adapter.py::test_smard_fallback_end_to_end_with_forecaster_and_runtime_limitation`; `src/backend/tests/test_smard_adapter.py::test_default_market_factory_wires_fallback_adapter`"
     },
     {
+      "id": "BEH-053",
+      "type": "behaviour",
+      "title": "Under asymmetric SMARD.de upstream publication lag (`BKL-090`), `SmardLiveAdapter` (`src/backend/app/adapters.py`) enforces `SMARD_REQUIRED…",
+      "excerpt": "Under asymmetric SMARD.de upstream publication lag (`BKL-090`), `SmardLiveAdapter` (`src/backend/app/adapters.py`) enforces `SMARD_REQUIRED_SERIES = (\"load\", \"day_ahead_price\")`, omits any other SMARD series returning zero points in `[start, end]` without fabricating zeros, records their sorted names in `delayed_series` (copied onto `FallbackMarketAdapter.delayed_series` only when fallback is used, reset to `[]` when primary succeeds), and still raises `ContractError(\"missing_required_series\")` if `load` or `day_ahead_price` is missing; `LiveForecastRuntime` (`src/backend/app/runtime.py`) appends `\"SMARD.de fallback omitted delayed series: <names>; wind/solar forecasts use Open-Meteo.\"` to `source_limitations` when fallback is used with non-empty `delayed_series` and preserves it on `stal…",
+      "status": "living",
+      "verified_by": "`src/backend/tests/test_smard_adapter.py::test_smard_adapter_allows_lagging_solar_without_fabricating_zeros`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_allows_lagging_wind_and_solar_without_fabricating_zeros`; `src/backend/tests/test_smard_adapter.py::test_smard_adapter_raises_when_required_core_series_missing`; `src/backend/tests/test_smard_adapter.py::test_fallback_market_adapter_primary_fallback_and_schema_passthrough`; `src/backend/tests/test_smard_adapter.py::test_smard_fallback_end_to_end_with_forecaster_and_runtime_limitation`; `src/backend/tests/test_smard_adapter.py::test_smard_fallback_delayed_wind_and_solar_runtime_attribution`"
+    },
+    {
       "id": "BKL-023",
       "type": "backlog-item",
       "title": "Independently review and deploy safe SQLite cause diagnostics, capture the actual failed live-refresh class/category and fix only the evide…",
@@ -1182,6 +1190,12 @@
       "type": "change",
       "title": "Document SMARD.de fallback in README Mermaid diagram and IF-002",
       "excerpt": "- Reason: Following `BKL-089` / `CHG-124`, the README Mermaid architecture diagram, README data-source attribution, and `04-architecture/architecture.md` `IF-002` still listed only Energy-Charts (the CI drift test only validates `SUB-###` and `IF-###` IDs). - Change: Added `SMARD[\"SMARD.de fallback API (Bundesnetzagentur)\"]` with dashed `IF-002 fallback` edge to `SUB-001` in `README.md`, updated README Overview and Data Sources attribution (`CC BY 4.0`) plus CO2-proxy wording, and updated `04-architecture/architecture.md` `IF-002` to document `FallbackMarketAdapter` / `SmardLiveAdapter` semantics (line 7 left untouched). - Affected artifacts: SUB-001, IF-002, BEH-052, REQ-002, REQ-003, REQ-027, `README.md`, `04-architecture/architecture.md`, `handoffs/2026-12-27-smard-docs-and-diagram-syn…"
+    },
+    {
+      "id": "CHG-126",
+      "type": "change",
+      "title": "Make SmardLiveAdapter resilient to asymmetric upstream publication lag (BKL-090)",
+      "excerpt": "- Reason: Live incident on 2026-12-29: SMARD `wind_onshore` (`4067`), `wind_offshore` (`1225`), and `solar` (`4068`) lagged ~34h behind `load`, `day_ahead_price`, `biomass`, `hydro`, `gas`, `coal`, and `lignite`, causing `ContractError(\"missing_required_series\")` and blocking live refreshes even though 168h wind/solar forecasts come from Open-Meteo weather. - Change: Narrowed `SMARD_REQUIRED_SERIES` to `(\"load\", \"day_ahead_price\")` in `src/backend/app/adapters.py`; added `delayed_series: list[str]` tracking (sorted names of optional SMARD series with zero points in `[start, end]`, no zero fabrication) on `SmardLiveAdapter` and exposed it on `FallbackMarketAdapter` (`[]` when primary succeeds, copied from fallback when fallback is used). In `src/backend/app/runtime.py`, added honest limita…"
     },
     {
       "id": "DEC-001",
@@ -3368,6 +3382,36 @@
     },
     {
       "from": "BEH-052",
+      "to": "RISK-002",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-053",
+      "to": "IF-002",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-053",
+      "to": "REQ-002",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-053",
+      "to": "REQ-003",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-053",
+      "to": "REQ-027",
+      "type": "tracks",
+      "source": "behaviour-links"
+    },
+    {
+      "from": "BEH-053",
       "to": "RISK-002",
       "type": "tracks",
       "source": "behaviour-links"
@@ -11571,6 +11615,36 @@
     {
       "from": "CHG-125",
       "to": "SUB-001",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-126",
+      "to": "IF-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-126",
+      "to": "REQ-002",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-126",
+      "to": "REQ-003",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-126",
+      "to": "REQ-027",
+      "type": "affects",
+      "source": "changelog"
+    },
+    {
+      "from": "CHG-126",
+      "to": "RISK-002",
       "type": "affects",
       "source": "changelog"
     },

@@ -4,7 +4,7 @@
 Regenerate: `python tools/build_index.py` from the project root.
 One line per entity; read this before opening any register in full.
 
-Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 125 CHG entries | 2 BKL open
+Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 126 CHG entries | 2 BKL open
 
 ## Requirements (REQ -> requirements.md)
 
@@ -90,6 +90,7 @@ Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 125 CHG entries | 2 BKL
 
 ## Change log (CHG -> CHANGELOG.md, newest first)
 
+- CHG-126 | 2026-12-29 | Make SmardLiveAdapter resilient to asymmetric upstream publication lag (BKL-090)
 - CHG-125 | 2026-12-27 | Document SMARD.de fallback in README Mermaid diagram and IF-002
 - CHG-124 | 2026-12-27 | Add token-free SMARD.de fallback adapter behind IF-002 (BKL-089)
 - CHG-123 | 2026-12-27 | Fix production lock pile-up with failure backoff, non-blocking stale-last-good fallback, and decoupled /health (BKL-088)
@@ -296,3 +297,4 @@ Counts: 30 REQ | 17 DEC | 19 OQ (19 resolved) | 4 RISK | 125 CHG entries | 2 BKL
 - BEH-050 | living | In `MixCO2Model.intensity()` and `fit_rolling_mix()` (`src/backend/app/co2.py`), evaluate forecast residual fossil emissions using the cont…
 - BEH-051 | living | In `LiveForecastRuntime` (`src/backend/app/runtime.py`), apply configurable failure backoff (`failure_backoff_seconds=300.0`, `refresh_retr…
 - BEH-052 | living | Behind `IF-002`, `FallbackMarketAdapter` wraps `EnergyChartsLiveAdapter` (primary) and token-free `SmardLiveAdapter` (Bundesnetzagentur, CC…
+- BEH-053 | living | Under asymmetric SMARD.de upstream publication lag (`BKL-090`), `SmardLiveAdapter` (`src/backend/app/adapters.py`) enforces `SMARD_REQUIRED…

@@ -33,6 +33,11 @@ SMARD_FALLBACK_LIMITATION = (
     "Market/grid data served via SMARD.de fallback (Bundesnetzagentur, CC BY 4.0) "
     "while Energy-Charts is unavailable."
 )
+SMARD_DELAYED_LIMITATION_PREFIX = "SMARD.de fallback omitted delayed series: "
+
+
+def _smard_delayed_limitation(delayed_series: list[str] | tuple[str, ...]) -> str:
+    return f"{SMARD_DELAYED_LIMITATION_PREFIX}{', '.join(delayed_series)}; wind/solar forecasts use Open-Meteo."
 
 
 def default_market_factory(start, end):
@@ -557,6 +562,7 @@ class LiveForecastRuntime:
         self.refresh_retry_after = float("-inf")
         self.last_refresh_failed = False
         self.market_provider_fallback = False
+        self.market_delayed_series: list[str] = []
         self.bundle = self.repository.load_forecast()
         self.restored_after_restart = self.bundle is not None
         self.lock = Lock()
@@ -584,8 +590,16 @@ class LiveForecastRuntime:
 
     def _stale_bundle(self, bundle, restored_after_restart):
         limitations = [*LIMITATIONS]
-        if self.market_provider_fallback or SMARD_FALLBACK_LIMITATION in (bundle.get("source_limitations") or ()):
+        prior_limitations = bundle.get("source_limitations") or ()
+        if self.market_provider_fallback or SMARD_FALLBACK_LIMITATION in prior_limitations:
             limitations.append(SMARD_FALLBACK_LIMITATION)
+        if self.market_delayed_series:
+            limitations.append(_smard_delayed_limitation(self.market_delayed_series))
+        else:
+            for item in prior_limitations:
+                if isinstance(item, str) and item.startswith(SMARD_DELAYED_LIMITATION_PREFIX):
+                    limitations.append(item)
+                    break
         limitations.append("Latest refresh failed; showing last good live weather/market forecast.")
         if restored_after_restart:
             limitations.append("persisted forecast restored after restart/provider failure")
@@ -633,6 +647,7 @@ class LiveForecastRuntime:
                 market_adapter = self.market_factory(issued - timedelta(hours=24), issued + timedelta(hours=48))
                 market = market_adapter.read(next_day=next_day)
                 used_fallback = bool(getattr(market_adapter, "used_fallback", False))
+                delayed_series = sorted(getattr(market_adapter, "delayed_series", ()) or ()) if used_fallback else []
                 refresh_stage = "internal"
                 run_id = issued.isoformat()
                 self.repository.capture_weather(self.weather, run_id)
@@ -642,11 +657,16 @@ class LiveForecastRuntime:
                     self.recalibration.run(calibration_day, issued, self.recalibration_examples, self.learning_examples)
                 carbon = [CarbonPoint(issued + timedelta(hours=index), 0, "derived-development-no-electricity-maps", "derived") for index in range(168)]
                 bundle = WeeklyForecaster().generate(ForecastInput(issued, self.weather, market, carbon, model_version="live-weather-market-v1", renewable_model=self.calibration_model, price_model=self.load_price_model, co2_model=self.co2_model, storage_scenario=self.storage_scenario, night_intervals=getattr(self, "night_intervals", [])))
-                limitations = [*LIMITATIONS, SMARD_FALLBACK_LIMITATION] if used_fallback else list(LIMITATIONS)
+                limitations = list(LIMITATIONS)
+                if used_fallback:
+                    limitations.append(SMARD_FALLBACK_LIMITATION)
+                    if delayed_series:
+                        limitations.append(_smard_delayed_limitation(delayed_series))
                 bundle.update(data_mode="live_weather_market_derived_co2", source_limitations=limitations, refresh_status="current", refresh_policy="weather_4h_market_hourly_carbon_hourly_next_day_13_15_Europe_Berlin", co2_guard_status=self.mix_guard_status)
                 self.repository.replace_forecast(issued, cast(dict, jsonable(bundle)))
                 self.bundle = bundle
                 self.market_provider_fallback = used_fallback
+                self.market_delayed_series = delayed_series
                 self.restored_after_restart = False
                 self.market_loaded = now
                 self.refresh_retry_after = float("-inf")

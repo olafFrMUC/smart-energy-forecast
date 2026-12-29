@@ -48,7 +48,13 @@ def _smard_transport(
     return transport
 
 
-def _sample_values(base: datetime, *, include_solar: bool = True, include_next_day_price: bool = False):
+def _sample_values(
+    base: datetime,
+    *,
+    include_solar: bool = True,
+    omit_series: set[str] | tuple[str, ...] = (),
+    include_next_day_price: bool = False,
+):
     raw_by_series = {
         "load": 8500.0,
         "wind_onshore": 4000.0,
@@ -61,9 +67,12 @@ def _sample_values(base: datetime, *, include_solar: bool = True, include_next_d
         "lignite": 600.0,
         "day_ahead_price": 75.5,
     }
+    omitted = set(omit_series)
+    if not include_solar:
+        omitted.add("solar")
     values: dict[int, list[tuple[datetime, float | None]]] = {}
     for series, filter_id, _, _ in SMARD_SERIES:
-        if series == "solar" and not include_solar:
+        if series in omitted:
             values[filter_id] = [(base, None), (base + timedelta(minutes=15), None)]
             continue
         entries: list[tuple[datetime, float | None]] = [
@@ -127,30 +136,55 @@ def test_smard_adapter_allows_lagging_solar_without_fabricating_zeros():
     values, _ = _sample_values(BASE, include_solar=False)
     transport = _smard_transport(BASE - timedelta(hours=2), values)
 
-    points = SmardLiveAdapter(BASE, BASE + timedelta(hours=1), transport=transport).read()
+    adapter = SmardLiveAdapter(BASE, BASE + timedelta(hours=1), transport=transport)
+    points = adapter.read()
 
     assert not any(p.series == "solar" for p in points)
+    assert adapter.delayed_series == ["solar"]
     assert any(p.series == "wind_onshore" for p in points)
     assert any(p.series == "load" for p in points)
 
 
-def test_smard_adapter_raises_when_required_core_series_missing():
+def test_smard_adapter_allows_lagging_wind_and_solar_without_fabricating_zeros():
+    delayed = ("wind_onshore", "wind_offshore", "solar")
+    values, _ = _sample_values(BASE, omit_series=delayed)
+    transport = _smard_transport(BASE - timedelta(hours=2), values)
+
+    adapter = SmardLiveAdapter(BASE, BASE + timedelta(hours=1), transport=transport)
+    points = adapter.read()
+
+    assert adapter.delayed_series == ["solar", "wind_offshore", "wind_onshore"]
+    for series in delayed:
+        assert not any(p.series == series for p in points)
+    for series in ("load", "day_ahead_price", "biomass", "hydro", "gas", "coal", "lignite"):
+        assert any(p.series == series for p in points)
+
+    weather = WeatherFixtureAdapter(weather_payload()).read()
+    carbon = [CarbonPoint(BASE + timedelta(hours=i), 0.0, "derived", "derived") for i in range(168)]
+    forecast = WeeklyForecaster().generate(ForecastInput(BASE, weather, points, carbon))
+    assert len(forecast["retail_ct_kwh"]) == 672
+    assert len(forecast["co2_g_kwh"]) == 672
+
+
+@pytest.mark.parametrize("series,filter_id", [("load", 410), ("day_ahead_price", 4169)])
+def test_smard_adapter_raises_when_required_core_series_missing(series: str, filter_id: int):
     values, _ = _sample_values(BASE)
-    values[410] = [(BASE, None)]  # load completely missing
+    values[filter_id] = [(BASE, None)]
     transport = _smard_transport(BASE - timedelta(hours=2), values)
 
     with pytest.raises(ContractError) as exc_info:
         SmardLiveAdapter(BASE, BASE + timedelta(hours=1), transport=transport).read()
     assert exc_info.value.code == "missing_required_series"
-    assert "load" in exc_info.value.details["series"]
+    assert series in exc_info.value.details["series"]
 
 
 def test_fallback_market_adapter_primary_fallback_and_schema_passthrough():
     class StubAdapter:
-        def __init__(self, result=None, error=None):
+        def __init__(self, result=None, error=None, delayed_series=()):
             self.result = result
             self.error = error
             self.calls = 0
+            self.delayed_series = list(delayed_series)
 
         def read(self, next_day: bool = False):
             self.calls += 1
@@ -159,20 +193,22 @@ def test_fallback_market_adapter_primary_fallback_and_schema_passthrough():
             return self.result
 
     primary_ok = StubAdapter(result=[])
-    fallback_unused = StubAdapter(result=[])
+    fallback_unused = StubAdapter(result=[], delayed_series=["solar"])
     adapter = FallbackMarketAdapter(primary_ok, fallback_unused)
     assert adapter.read(next_day=True) == []
     assert adapter.used_fallback is False
     assert adapter.provider_name == "energy_charts"
+    assert adapter.delayed_series == []
     assert primary_ok.calls == 1
     assert fallback_unused.calls == 0
 
     primary_down = StubAdapter(error=ContractError("provider_unavailable", "timeout"))
-    fallback_ok = StubAdapter(result=[])
+    fallback_ok = StubAdapter(result=[], delayed_series=["solar", "wind_offshore", "wind_onshore"])
     adapter = FallbackMarketAdapter(primary_down, fallback_ok)
     assert adapter.read(next_day=False) == []
     assert adapter.used_fallback is True
     assert adapter.provider_name == "smard"
+    assert adapter.delayed_series == ["solar", "wind_offshore", "wind_onshore"]
     assert primary_down.calls == 1
     assert fallback_ok.calls == 1
 
@@ -219,13 +255,56 @@ def test_smard_fallback_end_to_end_with_forecaster_and_runtime_limitation():
     bundle = runtime.get()
     assert bundle["refresh_status"] == "current"
     assert SMARD_FALLBACK_LIMITATION in bundle["source_limitations"]
+    expected_delayed = "SMARD.de fallback omitted delayed series: solar; wind/solar forecasts use Open-Meteo."
+    assert expected_delayed in bundle["source_limitations"]
 
-    # Stale fallback preserves the SMARD attribution limitation
+    # Stale fallback preserves the SMARD attribution and delayed-series limitation
     runtime.market_factory = lambda start, end: (_ for _ in ()).throw(ContractError("provider_unavailable", "down"))
     now[0] += 3601.0
     stale = runtime.get()
     assert stale["refresh_status"] == "stale_last_good"
     assert SMARD_FALLBACK_LIMITATION in stale["source_limitations"]
+    assert expected_delayed in stale["source_limitations"]
+
+
+def test_smard_fallback_delayed_wind_and_solar_runtime_attribution():
+    values, _ = _sample_values(BASE, omit_series=("wind_onshore", "wind_offshore", "solar"))
+    smard_transport = _smard_transport(BASE - timedelta(hours=2), values)
+
+    def failing_energy_charts(url: str):
+        raise ContractError("provider_unavailable", "simulated outage")
+
+    def market_factory(start, end):
+        return FallbackMarketAdapter(
+            EnergyChartsLiveAdapter(start, end, transport=failing_energy_charts),
+            SmardLiveAdapter(start, end, transport=smard_transport),
+        )
+
+    now = [1000.0]
+    six_region_weather = weather_payload(locations=REGION_COORDINATES)
+    runtime = LiveForecastRuntime(
+        weather_factory=lambda: WeatherFixtureAdapter(six_region_weather, locations=REGION_COORDINATES),
+        market_factory=market_factory,
+        clock=lambda: now[0],
+        wall_clock=lambda: BASE + timedelta(minutes=30),
+        request_recalibration_enabled=False,
+    )
+    bundle = runtime.get()
+    assert bundle["refresh_status"] == "current"
+    expected_delayed = (
+        "SMARD.de fallback omitted delayed series: solar, wind_offshore, wind_onshore; "
+        "wind/solar forecasts use Open-Meteo."
+    )
+    assert SMARD_FALLBACK_LIMITATION in bundle["source_limitations"]
+    assert expected_delayed in bundle["source_limitations"]
+    assert len(bundle["retail_ct_kwh"]) == 672
+    assert len(bundle["co2_g_kwh"]) == 672
+
+    runtime.market_factory = lambda start, end: (_ for _ in ()).throw(ContractError("provider_unavailable", "down"))
+    now[0] += 3601.0
+    stale = runtime.get()
+    assert stale["refresh_status"] == "stale_last_good"
+    assert expected_delayed in stale["source_limitations"]
 
 
 def test_default_market_factory_wires_fallback_adapter():

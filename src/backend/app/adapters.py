@@ -32,7 +32,7 @@ SMARD_SERIES: tuple[tuple[str, int, float, str], ...] = (
     ("lignite", 1223, 4.0, "MW"),
     ("day_ahead_price", 4169, 1.0, "EUR_MWH"),
 )
-SMARD_REQUIRED_SERIES = ("load", "wind_onshore", "wind_offshore", "biomass", "hydro", "gas", "coal", "day_ahead_price")
+SMARD_REQUIRED_SERIES = ("load", "day_ahead_price")
 
 
 def fetch_json(url: str) -> dict:
@@ -203,6 +203,7 @@ class SmardLiveAdapter:
 
     def __init__(self, start, end, transport=fetch_json):
         self.start, self.end, self.transport = utc(start), utc(end), transport
+        self.delayed_series: list[str] = []
 
     @staticmethod
     def _select_chunks(timestamps: list[int], start_ms: int, end_ms: int) -> list[int]:
@@ -256,6 +257,7 @@ class SmardLiveAdapter:
                     continue
                 points.append(MarketPoint(timestamp, series, float(value) * factor, unit, source_field, carrier, "source_copy"))
                 present.add(series)
+        self.delayed_series = sorted(series for series, _, _, _ in SMARD_SERIES if series not in present)
         missing = sorted(set(SMARD_REQUIRED_SERIES) - present)
         if missing:
             raise ContractError("missing_required_series", "Required SMARD series missing", {"series": missing})
@@ -272,12 +274,14 @@ class FallbackMarketAdapter:
         self.fallback_name = fallback_name
         self.used_fallback = False
         self.provider_name = primary_name
+        self.delayed_series: list[str] = []
 
     def read(self, next_day: bool = False) -> list[MarketPoint]:
         try:
             points = self.primary.read(next_day=next_day)
             self.used_fallback = False
             self.provider_name = self.primary_name
+            self.delayed_series = []
             return points
         except ContractError as error:
             if error.code != "provider_unavailable":
@@ -285,6 +289,7 @@ class FallbackMarketAdapter:
             points = self.fallback.read(next_day=next_day)
             self.used_fallback = True
             self.provider_name = self.fallback_name
+            self.delayed_series = list(getattr(self.fallback, "delayed_series", ()))
             return points
 
 
